@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gg.gore.client.cloudreplay.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "priority": 50,
+  "plugin": "gg.gore.client.performance.cloud.CloudReplayPlugin",
+  "client": ["FancyCloudMarker"]
+}

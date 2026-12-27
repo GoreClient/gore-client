@@ -1,0 +1,71 @@
+[package]
+name = "gore"
+version = "0.1.33"
+edition = "2024"
+rust-version = "1.91.1"
+publish = false
+default-run = "gore"
+
+[features]
+# Shared capes for everyone.
+gore-public-cosmetics-rollout = []
+gore-local-preview = ["gore-bootstrap-owner-release"]
+gore-1710-celeritas-preview = ["gore-future-1710", "gore-bootstrap-owner-release"]
+gore-1710-stage04-private-qa = ["gore-1710-celeritas-preview"]
+gore-bootstrap = []
+gore-bootstrap-friends = ["gore-bootstrap"]
+gore-bootstrap-owner-release = ["gore-bootstrap", "gore-friends-vendor-pylon"]
+gore-bootstrap-rehearsal = ["gore-bootstrap"]
+gore-friends-managed = []
+gore-friends-vendor-jbr = ["gore-friends-managed"]
+gore-friends-vendor-pylon = ["gore-friends-vendor-jbr"]
+# The choice between 1.8.9 and 1.7.10.
+gore-future-1710 = ["gore-friends-vendor-pylon"]
+# Carries the Packs mod inside the launcher, so an update keeps its 32 files.
+gore-built-in-packs = ["gore-future-1710"]
+# Capes per server.
+gore-scoped-cosmetics = ["gore-future-1710"]
+
+# A try-out copy that opens beside the installed launcher. Never enable for a release.
+gore-slide-preview = []
+# Pictures and speed numbers of scripted states. Never enable for a release.
+gore-ui-demo = ["gore-slide-preview"]
+
+[[bin]]
+name = "GoreClient"
+path = "src/bootstrap/main.rs"
+required-features = ["gore-bootstrap"]
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+clap = { version = "4", features = ["derive", "env"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+dunce = "1"
+flate2 = "1"
+getrandom = "0.4"
+p256 = { version = "0.13", features = ["ecdsa"] }
+rayon = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "native-tls", "system-proxy"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+tar = "0.4"
+tempfile = "3"
+tiny_http = "0.12"
+uuid = { version = "1", features = ["v4", "serde"] }
+webbrowser = "1"
+zeroize = "1"
+zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow"] }
+raw-window-handle = "0.6"
+image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg"] }
+tao = { version = "0.37.3", default-features = false, features = ["rwh_06"] }
+wry = { version = "0.57.4", default-features = false, features = ["os-webview"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_NetworkManagement_Dns", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Shell", "Win32_UI_Controls_Dialogs", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["async-secret-service", "async-io", "crypto-rust"] }

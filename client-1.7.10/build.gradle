@@ -1,0 +1,30 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.17.19'
+    id 'ploceus' version '1.17.6'
+}
+
+group = 'dev.goreclient'
+version = '0.1.0-1710.alpha.1'
+base.archivesName = 'gore-client-1710'
+
+ploceus { setIntermediaryGeneration(2) }
+dependencies {
+    minecraft 'com.mojang:minecraft:1.7.10'
+    mappings ploceus.featherMappings('2')
+    modImplementation 'net.fabricmc:fabric-loader:0.19.5'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 8
+}
+
+tasks.processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "gg.gore.menu.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "ButtonSize",
+    "GoreTitleMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

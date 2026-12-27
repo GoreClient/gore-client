@@ -1,0 +1,30 @@
+[
+  {
+    "group": "async-logger",
+    "file": "asynclogger-2.2.3+1.8.9-ornithe.jar",
+    "sha256": "227847e9446f16fa1757070b8059f43c9a4e7106eeedad6d6d105e838dbb46b6",
+    "source": "asynclogger-source.zip",
+    "source_sha256": "45ec225c8025be5f10d2e8db616994f550b799963c68593e6f1d843aed46aafe"
+  },
+  {
+    "group": "dynamic-fps",
+    "file": "dynamic-fps-1.0.0.jar",
+    "sha256": "525822f3965dd687b859631efe3a5ec0cefa128fc40e649aa0ff42bfddc49241",
+    "source": "dynamic-fps-source.zip",
+    "source_sha256": "802eaf62425cad7cfbea9b20c47eee083689db779d8965bb5db9667f0bf7385f"
+  },
+  {
+    "group": "dynamic-fps",
+    "file": "ornithe-standard-libraries-0.22.2.jar",
+    "sha256": "02d55f63cd767be27c35682de3271b25aeb0af701b8b3b23d0f03a0ac9ed619f",
+    "source": "osl-source.zip",
+    "source_sha256": "0870bf5d5c4eaf2bb60f88be89885f44abf901b3969e326626db40d882fa1bbf"
+  },
+  {
+    "group": "windows-priority-boost",
+    "file": "WindowsPriorityBoost-1.0.0.jar",
+    "sha256": "e645d4a68346bab435daeb4b8c5a8acc64539ed50647a40184fdeb73b715e7e2",
+    "source": "mmcss-source.zip",
+    "source_sha256": "66fbaa6869d77ea503a63aa6ce060316aa1140e8db51c57926a06aea66d5faa8"
+  }
+]

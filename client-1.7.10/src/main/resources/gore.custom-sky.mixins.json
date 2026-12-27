@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "gg.gore.sky.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": ["PackSkyMixin", "PackSkyReloadMixin"]
+}

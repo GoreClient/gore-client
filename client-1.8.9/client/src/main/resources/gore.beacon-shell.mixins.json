@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gg.gore.client.beaconshell.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "priority": 100,
+  "plugin": "gg.gore.client.performance.p06.beacon.BeaconShellPlugin",
+  "client": ["BeaconShellMarker", "BeaconBufferMarker"]
+}

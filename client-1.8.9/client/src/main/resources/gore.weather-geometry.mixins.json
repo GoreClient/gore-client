@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gg.gore.client.weathergeometry.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "priority": 500,
+  "plugin": "gg.gore.client.performance.p05.weather.WeatherGeometryPlugin",
+  "client": ["WeatherGeometryMarker", "WeatherGeometryBufferAccess"]
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "gore_client_1710",
+  "version": "${version}",
+  "name": "Gore Client 1.7.10",
+  "environment": "client",
+  "entrypoints": {
+    "preLaunch": ["dev.goreclient.port1710.guard.GorePreLaunch"]
+  },
+  "mixins": ["gore.title.mixins.json", "gore1710.mixins.json", "gore.custom-sky.mixins.json"],
+  "depends": {
+    "fabricloader": "=0.19.5",
+    "minecraft": "=1.7.10",
+    "java": ">=8"
+  },
+  "breaks": {
+    "wiped_client": "*",
+    "gore_client": "*"
+  }
+}

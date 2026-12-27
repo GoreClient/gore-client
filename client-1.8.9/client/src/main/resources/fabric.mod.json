@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "gore_client",
+  "provides": ["wiped_client"],
+  "version": "${version}",
+  "name": "Gore Client",
+  "environment": "client",
+  "mixins": ["gore.title.mixins.json", "gore.mixins.json", "gore.weather-geometry.mixins.json", "gore.beacon-shell.mixins.json", "gore.fancy-cloud-replay.mixins.json", "gore.custom-sky.mixins.json"],
+  "entrypoints": {
+    "preLaunch": ["gg.gore.client.performance.p05.weather.WeatherGeometryPreflight", "gg.gore.client.performance.p06.beacon.BeaconShellPreflight"]
+  },
+  "custom": {
+    "sarcio:disable": [
+      "bugfix.world.light_update_range", "bugfix.world.height_map_minimum", "bugfix.render.fluid_gaps",
+      "bugfix.render.deleted_vertex_buffer", "bugfix.render.buffer_growth", "bugfix.render.stitcher_expansion",
+      "bugfix.render.removed_block_entities", "bugfix.render.block_entity_lighting", "bugfix.render.entities_outside_world",
+      "bugfix.gui.text_style_reset", "bugfix.gui.unicode_glyph_offset", "bugfix.gui.unsigned_glyph_start",
+      "bugfix.render.horizon_at_void", "bugfix.render.lit_particle_rotation", "bugfix.model.slim_arm_item"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "1.8.9",
+    "java": ">=8"
+  }
+}
