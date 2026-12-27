@@ -4,6 +4,12 @@ A free Minecraft client for 1.8.9 and 1.7.10, built for FPS. Website: [goreclien
 
 This repository holds the source of what players run, version 0.1.33. The renderer has its own repository: **[Velox](https://github.com/GoreClient/velox)**. It is also linked here as the `velox` folder.
 
+## Download
+
+**[Get Gore Client for Windows](https://goreclient.com)**. Open it and press Launch. It updates itself.
+
+Gore Client isn't code-signed yet, so Windows may show a blue "Windows protected your PC" window with an unknown publisher. Click **More info**, then **Run anyway**. Only do this for the download from goreclient.com. See the [code signing policy](CODE_SIGNING_POLICY.md).
+
 ## What is where
 
 | Folder | What it is |
