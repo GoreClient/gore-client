@@ -32,7 +32,7 @@ pub(super) enum Status {
     Step(&'static str, &'static str),
     Download(u64, u64),
     Handoff,
-    End { failed: bool },
+    End(Option<String>),
 }
 
 pub(super) struct Transfer<'a, R> {
@@ -76,6 +76,8 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 pub(super) fn dialog(message: &str, error: bool) {
+    #[cfg(feature = "gore-updater-qa")]
+    if let Some(file) = std::env::var_os("GORE_QA_DIALOG") { let _ = std::fs::write(file, message); return; }
     let icon = if error {
         MB_ICONERROR
     } else {
@@ -331,9 +333,18 @@ where
             });
             let result =
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(requested, send)));
-            let _ = proxy.send_event(Status::End {
-                failed: !matches!(result, Ok(Ok(()))),
-            });
+            let error = match result {
+                Ok(Ok(())) => None,
+                Ok(Err(error)) => Some(error),
+                Err(_) => Some(anyhow::anyhow!("the updater itself crashed")),
+            };
+            let _ = proxy.send_event(Status::End(error.and_then(|error| {
+                let reason = crate::reason::of(&error);
+                crate::log::note(&format!("did not start, {reason:?}: {error:#}"));
+                // Opening it twice shows the copy that is already open.
+                if reason == crate::reason::Reason::AlreadyOpen && crate::already_open::bring_forward() { return None; }
+                Some(crate::reason::text(reason, crate::log::ready()))
+            })));
         });
     let worker = match worker {
         Ok(worker) => worker,
@@ -366,11 +377,9 @@ where
                 shown = false;
                 window.set_visible(false);
             }
-            Event::UserEvent(Status::End { failed }) => {
+            Event::UserEvent(Status::End(message)) => {
                 window.set_visible(false);
-                if failed && !cancel.load(Ordering::Acquire) {
-                    dialog("Gore Client couldn’t start. Check your connection, close any other Gore Client windows and try again. No unverified release was opened.", true);
-                }
+                if let Some(message) = message.filter(|_| !cancel.load(Ordering::Acquire)) { dialog(&message, true); }
                 *control = ControlFlow::Exit;
                 return;
             }

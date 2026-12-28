@@ -1,6 +1,6 @@
 [package]
 name = "gore"
-version = "0.1.34"
+version = "0.1.35"
 edition = "2024"
 rust-version = "1.91.1"
 publish = false
@@ -30,6 +30,9 @@ gore-scoped-cosmetics = ["gore-future-1710"]
 gore-slide-preview = []
 # Pictures and speed numbers of scripted states. Never enable for a release.
 gore-ui-demo = ["gore-slide-preview"]
+
+# Runs the real updater in a scratch folder against a local server. Never enable for a release.
+gore-updater-qa = ["gore-bootstrap-owner-release"]
 
 [[bin]]
 name = "GoreClient"

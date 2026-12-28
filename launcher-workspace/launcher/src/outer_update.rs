@@ -12,9 +12,9 @@ use std::{
 };
 
 const NAME: &str = "GoreClient.exe";
-pub(crate) const SHA256: &str = "a002e04e55f8985a019819cc69036e5fbfc55e0b0903ebae3aa1809a1c0acf78";
-pub(crate) const BYTES: u64 = 3063808;
-const URL: &str = "https://updates.goreclient.com/gore/bootstrap/a002e04e55f8985a019819cc69036e5fbfc55e0b0903ebae3aa1809a1c0acf78/GoreClient.exe";
+pub(crate) const SHA256: &str = "bc1e6cccb0cbab428ea8b2d347862dd2795288c15b4ef67e648a43c8633743f5";
+pub(crate) const BYTES: u64 = 3180544;
+const URL: &str = "https://updates.goreclient.com/gore/bootstrap/bc1e6cccb0cbab428ea8b2d347862dd2795288c15b4ef67e648a43c8633743f5/GoreClient.exe";
 
 /// Best effort and off the UI thread: any failure leaves the current updater untouched.
 pub(crate) fn start(profile: &Path) {
@@ -31,16 +31,20 @@ fn public_profile(profile: &Path) -> bool {
 
 fn sha(bytes: &[u8]) -> String { format!("{:x}", Sha256::digest(bytes)) }
 
-// Only the installed updater of 0.1.13 may be replaced here.
-const PREDECESSOR_SHA256: &str = "a2aded625c1214ad551add6efb5a7811ed40e00db903338fb8253c2fde209b94";
-const PREDECESSOR_BYTES: u64 = 3_063_808;
+// The only installed updaters that may be replaced: the ones shipped with 0.1.13 and from 0.1.14 on.
+const PREDECESSORS: [(u64, &str); 2] = [
+    (3_063_808, "a2aded625c1214ad551add6efb5a7811ed40e00db903338fb8253c2fde209b94"),
+    (3_063_808, "a002e04e55f8985a019819cc69036e5fbfc55e0b0903ebae3aa1809a1c0acf78"),
+];
 const MAX_OUTER: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, PartialEq, Eq)]
-enum Generation { Current, ReviewedPredecessor, Unknown }
+enum Generation { Current, ReviewedPredecessor(&'static str), Unknown }
 fn generation(len: u64, digest: &str) -> Generation {
     if len == BYTES && digest == SHA256 { Generation::Current }
-    else if len == PREDECESSOR_BYTES && digest == PREDECESSOR_SHA256 { Generation::ReviewedPredecessor }
+    else if let Some((_, known)) = PREDECESSORS.iter().find(|(bytes, known)| len == *bytes && digest == *known) {
+        Generation::ReviewedPredecessor(known)
+    }
     else { Generation::Unknown }
 }
 
@@ -71,7 +75,7 @@ fn refresh() -> Result<()> {
             return Ok(());
         }
         Generation::Unknown => anyhow::bail!("outer updater is not the reviewed predecessor"),
-        Generation::ReviewedPredecessor => {}
+        Generation::ReviewedPredecessor(_) => {}
     }
     let client = reqwest::blocking::Client::builder().https_only(true)
         .redirect(reqwest::redirect::Policy::none())
@@ -93,15 +97,17 @@ fn replace_reviewed(outer: &Path, bytes: &[u8]) -> Result<()> {
     ensure!(generation(bytes.len() as u64, &sha(bytes)) == Generation::Current,
         "updater download differs from the signed pin");
     let folder = outer.parent().context("updater folder")?;
-    let retired = folder.join(format!("GoreClient.old-{PREDECESSOR_SHA256}.exe"));
+    let before = held_image_generation(outer)?;
+    let Generation::ReviewedPredecessor(known) = before else { anyhow::bail!("outer updater is not the reviewed predecessor") };
+    let retired = folder.join(format!("GoreClient.old-{known}.exe"));
     let mut incoming = tempfile::Builder::new().prefix(".GoreClient-").suffix(".tmp").tempfile_in(folder)?;
     incoming.write_all(bytes)?;
     incoming.as_file().sync_all()?;
-    ensure!(held_image_generation(outer)? == Generation::ReviewedPredecessor,
+    ensure!(held_image_generation(outer)? == before,
         "parent updater generation changed");
     custody::move_new_slot(outer, &retired)?;
     let commit = (|| -> Result<()> {
-        ensure!(held_image_generation(&retired)? == Generation::ReviewedPredecessor,
+        ensure!(held_image_generation(&retired)? == before,
             "retired updater origin changed");
         incoming.persist_noclobber(outer).map_err(|e| e.error)?;
         Ok(())
@@ -168,12 +174,32 @@ mod tests {
     }
     #[test]
     fn only_exact_predecessor_can_be_retired() {
-        assert_eq!(generation(PREDECESSOR_BYTES, PREDECESSOR_SHA256), Generation::ReviewedPredecessor);
+        for (bytes, known) in PREDECESSORS { assert_eq!(generation(bytes, known), Generation::ReviewedPredecessor(known)); }
         assert_eq!(generation(BYTES, SHA256), Generation::Current);
-        assert_eq!(generation(PREDECESSOR_BYTES + 1, PREDECESSOR_SHA256), Generation::Unknown);
+        assert_eq!(generation(PREDECESSORS[1].0 + 1, PREDECESSORS[1].1), Generation::Unknown);
         assert_eq!(generation(BYTES, &sha(b"unrecognized generation")), Generation::Unknown);
     }
 
+    #[test]
+    fn the_installed_updater_is_replaced_by_the_pinned_one() -> Result<()> {
+        let read = |name: &str| -> Result<Vec<u8>> { Ok(fs::read(std::env::var_os(name).context("fixture")?)?) };
+        let (old, new) = (read("GORE_RENAME_QA_GORE_PREVIOUS")?, read("GORE_RENAME_QA_GORE_OUTER")?);
+        assert_eq!(generation(old.len() as u64, &sha(&old)), Generation::ReviewedPredecessor(PREDECESSORS[1].1));
+        assert_eq!(generation(new.len() as u64, &sha(&new)), Generation::Current);
+        let fixture = tempfile::tempdir_in(std::env::current_dir()?)?;
+        let outer = fixture.path().join(NAME);
+        let retired = fixture.path().join(format!("GoreClient.old-{}.exe", PREDECESSORS[1].1));
+        fs::write(&outer, b"unknown generation")?;
+        assert!(replace_reviewed(&outer, &new).is_err());
+        assert_eq!(fs::read(&outer)?, b"unknown generation");
+        fs::write(&outer, &old)?;
+        assert!(replace_reviewed(&outer, b"unexpected incoming bytes").is_err());
+        assert_eq!(fs::read(&outer)?, old);
+        replace_reviewed(&outer, &new)?;
+        assert!(fs::read(&outer)? == new && fs::read(&retired)? == old);
+        assert!(replace_reviewed(&outer, &new).is_err());
+        Ok(())
+    }
     #[test]
     fn pinned_identity_is_well_formed() {
         assert!(URL.contains(SHA256) && SHA256.len() == 64 && BYTES > 1_000_000);

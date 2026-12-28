@@ -22,6 +22,22 @@ use windows_sys::Win32::{
     UI::Shell::{FOLDERID_LocalAppData, SHGetKnownFolderPath},
 };
 
+/// Which part failed. The updater turns this into the message the player reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Trouble { AlreadyOpen, InUse, Folder, Blocked, Download }
+impl std::fmt::Display for Trouble {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::AlreadyOpen => "another updater holds this profile",
+            Self::InUse => "files are in use",
+            Self::Folder => "the profile folder cannot be used",
+            Self::Blocked => "installed files are missing, changed or blocked",
+            Self::Download => "the archive did not arrive as signed",
+        })
+    }
+}
+impl std::error::Error for Trouble {}
+
 const MAX_RECORD: u64 = 16 * 1024 * 1024;
 const MAX_ENTRIES: usize = 20_000;
 
@@ -34,7 +50,9 @@ fn drive_absolute(path: &Path) -> bool {
         && matches!(parts.next(), Some(Component::RootDir))
         && parts.all(|p| matches!(p, Component::Normal(s) if !s.encode_wide().any(|c| c == 0)))
 }
-fn local_app_data() -> Result<PathBuf> {
+pub(super) fn local_app_data() -> Result<PathBuf> {
+    #[cfg(feature = "gore-updater-qa")]
+    if let Some(folder) = std::env::var_os("GORE_QA_LOCAL") { return Ok(PathBuf::from(folder)); }
     struct CoString(*mut u16);
     impl Drop for CoString {
         fn drop(&mut self) { unsafe { CoTaskMemFree(self.0.cast::<c_void>()) } }
@@ -48,7 +66,7 @@ fn local_app_data() -> Result<PathBuf> {
     ensure!(drive_absolute(&result), "Local AppData must be an absolute drive path");
     Ok(result)
 }
-fn ordinary(handle: &File, directory: bool) -> Result<()> {
+pub(super) fn ordinary(handle: &File, directory: bool) -> Result<()> {
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // Examine the opened object itself, not a path that might resolve another endpoint.
     if unsafe { GetFileInformationByHandle(handle.as_raw_handle().cast(), &mut info) } == 0 {
@@ -60,6 +78,20 @@ fn ordinary(handle: &File, directory: bool) -> Result<()> {
     else { ensure!(meta.is_file() && info.nNumberOfLinks == 1, "unshared regular file required"); }
     Ok(())
 }
+const ACCESS_DENIED: i32 = 5;
+const SHARING_VIOLATION: i32 = 32;
+const LOCK_VIOLATION: i32 = 33;
+/// Antivirus and search indexing hold new files for a moment. Wait for them instead of giving up at once.
+fn patient<T>(codes: &[i32], tries: u32, mut work: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    for _ in 1..tries {
+        match work() {
+            Err(error) if error.raw_os_error().is_some_and(|c| codes.contains(&c)) => {}
+            other => return other,
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    work()
+}
 fn held_dir(path: &Path) -> Result<File> {
     // Allow normal directory access, but do not share DELETE while an ancestor is held.
     let file = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
@@ -69,8 +101,8 @@ fn held_dir(path: &Path) -> Result<File> {
 }
 fn held_file(path: &Path) -> Result<File> {
     // Deny writes or deletes while hashing, loading, and running the managed GUI.
-    let file = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(path)?;
+    let file = patient(&[SHARING_VIOLATION, LOCK_VIOLATION], 8, || OpenOptions::new().read(true).share_mode(FILE_SHARE_READ)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(path))?;
     ordinary(&file, false)?;
     Ok(file)
 }
@@ -99,12 +131,11 @@ fn present(path: &Path) -> Result<bool> {
 }
 fn move_new_slot(source: &Path, target: &Path) -> Result<()> {
     // Same-volume only: no COPY_ALLOWED, no REPLACE_EXISTING.
-    if unsafe {
-        MoveFileExW(wide_path(source).as_ptr(), wide_path(target).as_ptr(), MOVEFILE_WRITE_THROUGH)
-    } == 0 {
-        return Err(io::Error::last_os_error()).context("commit new immutable release slot");
-    }
-    Ok(())
+    let (source, target) = (wide_path(source), wide_path(target));
+    patient(&[ACCESS_DENIED, SHARING_VIOLATION, LOCK_VIOLATION], 40, || {
+        let moved = unsafe { MoveFileExW(source.as_ptr(), target.as_ptr(), MOVEFILE_WRITE_THROUGH) } != 0;
+        if moved { Ok(()) } else { Err(io::Error::last_os_error()) }
+    }).context("move a release folder").context(Trouble::InUse)
 }
 
 pub(super) struct Cache {
@@ -121,25 +152,31 @@ impl Cache {
     #[cfg(feature = "gore-local-preview")]
     pub fn preview() -> Result<Self> { Self::open_named("GoreClient-Preview") }
     fn open_named(name: &str) -> Result<Self> {
-        let local = local_app_data()?;
-        let mut directories = hold_chain(&local)?;
+        Self::open_under(&local_app_data().context(Trouble::Folder)?, name)
+    }
+    fn open_under(local: &Path, name: &str) -> Result<Self> {
+        let mut directories = hold_chain(local).context(Trouble::Folder)?;
         let data = local.join(name);
-        directories.push(create_dir(&data)?);
+        directories.push(create_dir(&data).context(Trouble::Folder)?);
         let updates = data.join("updates");
-        directories.push(create_dir(&updates)?);
+        directories.push(create_dir(&updates).context(Trouble::Folder)?);
         // Preserve the old slot and saves. A vendor-layout supervisor cannot reuse an old manifest.
         let root = updates.join(if cfg!(feature = "gore-friends-vendor-pylon") {
             "gore-bootstrap-v2-vendor-jbr-pylon-no-lighting"
         } else if cfg!(feature = "gore-friends-vendor-jbr") {
             "gore-bootstrap-v1-vendor-jbr"
         } else { "gore-bootstrap-v1" });
-        directories.push(create_dir(&root)?);
-        let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false)
-            .share_mode(0).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(root.join("supervisor.lock"))
-            .context("this profile may already have an open Gore Client launcher")?;
-        ordinary(&lock, false)?;
+        directories.push(create_dir(&root).context(Trouble::Folder)?);
+        // A launcher that is just closing lets go within a moment.
+        let lock = patient(&[SHARING_VIOLATION], 5, || OpenOptions::new().read(true).write(true).create(true).truncate(false)
+            .share_mode(0).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(root.join("supervisor.lock")))
+            .map_err(|error| {
+                let open = error.raw_os_error() == Some(SHARING_VIOLATION);
+                anyhow::Error::from(error).context(if open { Trouble::AlreadyOpen } else { Trouble::Folder })
+            })?;
+        ordinary(&lock, false).context(Trouble::Folder)?;
         let releases = root.join("releases");
-        directories.push(create_dir(&releases)?);
+        directories.push(create_dir(&releases).context(Trouble::Folder)?);
         Ok(Self { data, root, releases, _directories: directories, _single_writer: lock })
     }
     pub fn last_active(&self) -> Result<Option<Vec<u8>>> {
@@ -162,6 +199,40 @@ impl Cache {
         if !present(&slot)? { return Ok(None); }
         Ok(Some(VerifiedSlot::open(&slot, manifest, check)?))
     }
+    /// Set a damaged release aside and rebuild it from its own archive, if that is still exactly the
+    /// signed one. `None` means the archive is damaged too and has to be downloaded again.
+    pub fn repair(
+        &self, manifest: &Manifest, check: &impl Fn() -> Result<()>, emit: impl Fn(&'static str,&'static str),
+    ) -> Result<Option<VerifiedSlot>> {
+        let slot = self.releases.join(&manifest.version);
+        // The launcher deletes every "retired-" folder later on, so a failure here leaves nothing behind for good.
+        let aside = (0u32..).map(|n| self.releases.join(format!("retired-{}-{n}", manifest.version)))
+            .find(|p| fs::symlink_metadata(p).is_err()).context("unbounded names")?;
+        move_new_slot(&slot, &aside)?;
+        let intact = |archive: &mut File| -> Result<()> {
+            ensure!(archive.metadata()?.len() == manifest.bytes, "saved archive length differs");
+            update::copy_signed_archive(&mut *archive, io::sink(), manifest, check)?;
+            io::Seek::rewind(archive)?;
+            Ok(())
+        };
+        let saved = held_dir(&aside).and_then(|folder| Ok((folder, held_file(&aside.join("archive.zip"))?)))
+            .and_then(|(folder, mut archive)| { intact(&mut archive)?; Ok((folder, archive)) });
+        check()?;
+        let rebuilt = match saved {
+            Ok((folder, archive)) => match self.stage_with_status(manifest, archive, check, emit) {
+                Ok(slot) => Some(slot),
+                Err(error) => {
+                    // Keep the good archive where the next start looks for it.
+                    drop(folder);
+                    if !present(&slot)? { let _ = move_new_slot(&aside, &slot); }
+                    return Err(error);
+                }
+            },
+            Err(_) => None,
+        };
+        let _ = fs::remove_dir_all(&aside);
+        Ok(rebuilt)
+    }
     pub fn stage(
         &self, manifest: &Manifest, network_bytes: impl Read, check: &impl Fn() -> Result<()>,
     ) -> Result<VerifiedSlot> {
@@ -175,7 +246,7 @@ impl Cache {
         let out = scratch.path().join("archive.zip");
         {
             let mut file = OpenOptions::new().write(true).create_new(true).open(&out)?;
-            update::copy_signed_archive(network_bytes, &mut file, manifest, check)?;
+            update::copy_signed_archive(network_bytes, &mut file, manifest, check).context(Trouble::Download)?;
             file.sync_all()?;
         }
         check()?;
@@ -187,17 +258,17 @@ impl Cache {
             let inventory = planned_inventory(packed.try_clone()?, manifest)?;
             // Existing Rust extractor, now restricted by the signed, file-only plan above.
             emit("Installing update", "Unpacking files");
-            update::extract_release(packed, &app)?;
+            update::extract_release(packed, &app).context(Trouble::Blocked)?;
             check()?;
             emit("Checking files", "Verifying the new installation");
-            verify_tree(&app, inventory, check)?;
+            verify_tree(&app, inventory, check).context(Trouble::Blocked)?;
         }
         let slot = self.releases.join(&manifest.version);
         check()?;
         move_new_slot(scratch.path(), &slot)?;
         let _moved_source = scratch.keep();
         // Reopen and reverify after rename. Never hand the caller a staging pathname.
-        VerifiedSlot::open(&slot, manifest, check)
+        VerifiedSlot::open(&slot, manifest, check).context(Trouble::Blocked)
     }
 }
 pub(super) struct VerifiedSlot {
@@ -428,7 +499,7 @@ mod tests {
         assert!(!ancestors.is_empty());
         drop(ancestors);
         let scratch = tempfile::tempdir_in(std::env::current_dir()?)?;
-        let world = scratch.path().join("instances/gore/saves");
+        let world = scratch.path().join("instances/wiped/saves");
         fs::create_dir_all(world)?;
         let preferences = scratch.path().join("launcher-settings.json");
         fs::write(&preferences, b"synthetic only")?;

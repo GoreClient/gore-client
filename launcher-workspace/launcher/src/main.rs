@@ -738,14 +738,18 @@ fn main() -> Result<()> {
     // The private GUI entrypoint is supervised with owned pipes and cannot auto-update itself.
     #[cfg(windows)]
     if env::args_os().len() == 2 && env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new(bootstrap_protocol::GUI_ARGUMENT)) {
-        let data = env::var_os("GORE_DATA_DIR").or_else(|| env::var_os("WIPED_DATA_DIR")).map(PathBuf::from).filter(|p| p.is_absolute())
-            .context("the supervised Gore Client profile must be absolute")?;
-        ensure!(bundled_client.is_file(), "Gore Client bundle is incomplete");
-        // Installed updaters cannot replace themselves; refresh GoreClient.exe from here.
-        profile_upgrade::migrate(&data)?;
-        outer_update::start(&data);
-        release_cleanup::start(&executable, &data);
-        return window::run(&executable, &data, &bundled_client, true);
+        let opened = (|| -> Result<()> {
+            let data = env::var_os("GORE_DATA_DIR").or_else(|| env::var_os("WIPED_DATA_DIR")).map(PathBuf::from).filter(|p| p.is_absolute())
+                .context("the supervised Gore Client profile must be absolute")?;
+            ensure!(bundled_client.is_file(), "Gore Client bundle is incomplete");
+            // Installed updaters cannot replace themselves; refresh GoreClient.exe from here.
+            profile_upgrade::migrate(&data)?;
+            outer_update::start(&data);
+            release_cleanup::start(&executable, &data);
+            window::run(&executable, &data, &bundled_client, true)
+        })();
+        if let Err(error) = &opened { bootstrap_protocol::child_failed(error); }
+        return opened;
     }
     // The try-out build opens on its own, beside the installed launcher. It starts no update,
     // changes no installed file and uses the player's normal profile.

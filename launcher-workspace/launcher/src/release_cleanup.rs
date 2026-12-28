@@ -18,7 +18,8 @@ const PROFILE: &str = "GoreClient-Friends";
 const V1: &str = "gore-bootstrap-v1-vendor-jbr-pylon-no-lighting";
 const V2: &str = "gore-bootstrap-v2-vendor-jbr-pylon-no-lighting";
 /// Updaters this project has retired: exact length and SHA-256.
-const RETIRED: [(u64, &str); 2] = [
+const RETIRED: [(u64, &str); 3] = [
+    (3_063_808, "a002e04e55f8985a019819cc69036e5fbfc55e0b0903ebae3aa1809a1c0acf78"),
     (3_063_808, "a2aded625c1214ad551add6efb5a7811ed40e00db903338fb8253c2fde209b94"),
     (2_809_344, "c0ddf531a4fe6bceeae5402e7cc5686a6c85a5b8cc5ccefffe757e3b7247affe"),
 ];
@@ -232,7 +233,7 @@ mod tests {
     #[test]
     fn only_the_exact_retired_updater_is_deleted() {
         let root = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
-        let named = root.path().join(format!("GoreClient.old-{}.exe", RETIRED[0].1));
+        let named = root.path().join(format!("GoreClient.old-{}.exe", RETIRED[1].1));
         fs::write(&named, b"someone else's file").unwrap();
         assert_eq!(retired_updaters(root.path()), 0);
         assert!(named.is_file());

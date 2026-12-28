@@ -15,6 +15,11 @@ fn version(text: &str) -> Result<[u32; 3]> {
 fn reviewed_channel() -> Result<Trust> {
     let lane = std::hint::black_box(pilot::load())?;
     let minimum = version(lane.minimum)?;
+    #[cfg(feature = "gore-updater-qa")]
+    let lane = match env::var_os("GORE_QA_CA") {
+        Some(file) => pilot::Lane { fixture_ca: Some(reqwest::Certificate::from_pem(&std::fs::read(file)?)?), ..lane },
+        None => lane,
+    };
     ensure!(minimum > [0, 1, 0], "local QA release cannot be a friends or rehearsal payload");
     Ok(Trust { url: lane.url, pin: lane.pin, minimum, archives: lane.archives,
         profile: lane.profile, fixture_ca: lane.fixture_ca, approved_seed: lane.approved_seed })
@@ -54,6 +59,7 @@ impl Trust {
         }
         Ok(Offer { raw, remote, manifest, version })
     }
+    #[allow(dead_code)] // for the open launcher; the updater asks through `newest`
     fn latest(&self, client: &Client) -> Result<Offer> {
         let response = client.get(self.url.clone()).timeout(Duration::from_secs(20)).send()?;
         ensure!(response.status() == StatusCode::OK && response.url() == &self.url, "unexpected feed response");
