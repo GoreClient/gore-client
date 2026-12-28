@@ -371,7 +371,7 @@ impl Launcher {
                     self.go(page);
                 }
             }
-            let build = if cfg!(feature = "gore-slide-preview") { concat!(env!("CARGO_PKG_VERSION"), " test") } else { env!("CARGO_PKG_VERSION") };
+            let build = if cfg!(feature = "gore-slide-preview") { concat!(env!("CARGO_PKG_VERSION"), " test") } else { concat!("Beta ", env!("CARGO_PKG_VERSION")) };
             // The version opens the changelog on the website.
             let r = Rect::from_center_size(pos2(full.left() + 46., full.bottom() - 46.5), vec2(84., 46.));
             let res = ui.interact(r, Id::new("changelog"), if usable { Sense::click() } else { Sense::hover() }).on_hover_cursor(CursorIcon::PointingHand);

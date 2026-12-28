@@ -2,7 +2,7 @@
 
 A free Minecraft client for 1.8.9 and 1.7.10, built for FPS. It's in beta, so expect some bugs. You can report them here or in the [Discord](https://discord.gg/gsPv4pDJqt). Website: [goreclient.com](https://goreclient.com)
 
-This repository holds the source of what players run, version 0.1.33. The renderer has its own repository: **[Velox](https://github.com/GoreClient/velox)**. It is also linked here as the `velox` folder.
+This repository holds the source of what players run, version 0.1.34. The renderer has its own repository: **[Velox](https://github.com/GoreClient/velox)**. It is also linked here as the `velox` folder.
 
 ## Download
 
@@ -56,6 +56,12 @@ The launcher carries the finished jars inside it, and they are not stored in thi
 
 ```
 cargo build --release --locked --target x86_64-pc-windows-gnullvm --bin gore --features gore-bootstrap-owner-release,gore-built-in-packs,gore-1710-celeritas-preview,gore-public-cosmetics-rollout
+```
+
+The updater, `GoreClient.exe`, needs `RUSTFLAGS` set to `-C target-feature=+crt-static`:
+
+```
+cargo build --release --locked --target x86_64-pc-windows-gnullvm --bin GoreClient --features gore-bootstrap-owner-release
 ```
 
 The launcher checks each jar against a fixed SHA-256. If you use your own build of a jar, change its hash in the launcher source too. Updates are signed with a private key that is not here, so your own build does not replace an installed Gore Client.

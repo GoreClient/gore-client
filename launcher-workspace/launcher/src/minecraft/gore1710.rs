@@ -27,7 +27,7 @@ const PRIVATE_018_CONSOLIDATED: (&str, u64) = (
 pub(crate) const VERSION_1710: &str = "1.7.10";
 pub(crate) const PAYLOAD_MEMBER: &str = "client/gore-client-1710.jar";
 const CLIENT_SHA: &str = "a4fc2284657544e0f4bcc964f927c2fda3e3a205178ed1d5d58883aaf9780cce";
-const MOD_SHA: &str = "25b8f5cc95c885f38b899d89734c96d6ace729b474aeca7f50fc77b0b677c014";
+const MOD_SHA: &str = "c3b37e51ee8bde72dac6f271c6d50f19e970eb3ff1f4245710aeb591bfe8d581";
 const INDEX_SHA: &str = "48d191b37f391edfcdc77c51f2dce7ee4a9a97c48c0069af5b4f93a25c698f4f";
 const PROFILE_DIR: &str = "home/Desktop/gore-client-1710/runtime/instances/gore-1710/game";
 const MAIN_CLASS: &str = "net.fabricmc.loader.impl.launch.knot.KnotClient";
@@ -109,7 +109,7 @@ fn validate_embedded_plan() -> Result<Manifest> {
     ensure!(data.client.sum == CLIENT_SHA && data.client.size == Some(5_256_245)
         && data.index.sum == INDEX_SHA
         && data.managed_mod.key == PAYLOAD_MEMBER && data.managed_mod.id == "gore_client_1710"
-        && data.managed_mod.sha256 == MOD_SHA && data.managed_mod.bytes == 5633887,
+        && data.managed_mod.sha256 == MOD_SHA && data.managed_mod.bytes == 5633893,
         "invalid 1.7.10 artifact identity");
     ensure!(data.libraries.len() == 45 && data.libraries.iter().filter(|a| a.role == Role::Native).count() == 4
         && data.libraries.iter().filter(|a| a.role == Role::Loader).count() == 8 && data.natives.len() == 9,

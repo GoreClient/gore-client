@@ -1035,7 +1035,7 @@ impl Launcher {
         });
     }
     fn updates(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new(concat!("Gore Client ", env!("CARGO_PKG_VERSION"))).color(SOFT));
+        ui.label(RichText::new(concat!("Gore Client Beta ", env!("CARGO_PKG_VERSION"))).color(SOFT));
         if self.supervised {
             #[cfg(all(feature = "gore-bootstrap-owner-release", feature = "gore-future-1710"))]
             {
@@ -1149,7 +1149,7 @@ pub fn run(executable: &Path, data: &Path, jar: &Path, supervised: bool) -> Resu
     let jar = jar.to_owned();
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
-            .with_title("Gore Client")
+            .with_title("Gore Client Beta")
             .with_icon(gore_app_icon())
             .with_inner_size([slide::W, slide::H])
             .with_min_inner_size([820., 510.])

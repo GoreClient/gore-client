@@ -88,7 +88,7 @@ public final class GoreTitle {
         text[QUIT]=label(buttons[QUIT].message,"Quit","Quit Game");
         text[ACCOUNT]="Switch account";
         String number=System.getProperty("gore.release","");
-        release=number.matches("[0-9.]{1,12}")?"Gore Client "+number:"Gore Client";
+        release=number.matches("[0-9.]{1,12}")?"Gore Client Beta "+number:"Gore Client Beta";
         updateFace(game);
     }
 
