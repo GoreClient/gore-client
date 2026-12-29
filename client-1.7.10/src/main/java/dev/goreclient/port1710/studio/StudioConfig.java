@@ -377,7 +377,7 @@ public final class StudioConfig {
         }
     }
     private static int formats(int widget){
-        return widget==Widget.CPS.ordinal()?5:widget==Widget.CLOCK.ordinal()?3:
+        return widget==Widget.CPS.ordinal()?5:widget==Widget.CLOCK.ordinal()||widget==Widget.SATURATION.ordinal()?3:
             widget==Widget.GAME_CLOCK.ordinal()||widget==Widget.SESSION.ordinal()?1:2;
     }
     private static void applyLayout(Properties in,int p){

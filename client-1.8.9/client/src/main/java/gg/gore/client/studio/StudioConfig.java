@@ -343,7 +343,7 @@ public final class StudioConfig {
             put(out,k+"scale",number(in,k+"scale",100,50,250));
             put(out,k+"color",readColor(in,k+"color",0));
             put(out,k+"bg",number(in,k+"bg",i==MEDIA?50:0,0,100));
-            int maxFormat=i==Widget.CPS.ordinal()?5:i==Widget.CLOCK.ordinal()?3:
+            int maxFormat=i==Widget.CPS.ordinal()?5:i==Widget.CLOCK.ordinal()||i==Widget.SATURATION.ordinal()?3:
                 i==Widget.GAME_CLOCK.ordinal()||i==Widget.SESSION.ordinal()?1:2;
             put(out,k+"format",number(in,k+"format",0,0,maxFormat));
             if(i==Widget.CPS.ordinal()){

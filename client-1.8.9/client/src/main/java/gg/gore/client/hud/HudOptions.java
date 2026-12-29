@@ -41,6 +41,7 @@ public final class HudOptions {
         PIN_1("Pin 1",0,0,Integer.MAX_VALUE,""), PIN_2("Pin 2",0,0,Integer.MAX_VALUE,""),
         PIN_3("Pin 3",0,0,Integer.MAX_VALUE,""), PIN_4("Pin 4",0,0,Integer.MAX_VALUE,""),
         PIN_5("Pin 5",0,0,Integer.MAX_VALUE,""),
+        SAT_DECIMALS("Decimals",false), SAT_COLORS("Color by amount",false),
         MEDIA_ART("Album art",true), MEDIA_CONCENTRIC("Match corners",true), MEDIA_ART_CORNER("Art corners",6,0,19," px"),
         MEDIA_PREFER("Prefer music apps",true), MEDIA_CLEAN("Clean title",true),
         MEDIA_SCROLL("Title scroll","Loop","Back and forth"), MEDIA_BUTTONS("Button style","Classic","Material"),
@@ -98,6 +99,7 @@ public final class HudOptions {
         group(Widget.POTIONS,Control.HIDE_EMPTY,Control.PREFIX,Control.ONLY_HOTBAR);
         group(Widget.FREE_SLOTS,Control.HIDE_EMPTY,Control.PREFIX,Control.ONLY_HOTBAR);
         group(Widget.SERVER,Control.SINGLE);
+        group(Widget.SATURATION,Control.SAT_DECIMALS,Control.SAT_COLORS);
         for(Widget w:new Widget[]{Widget.SESSION,Widget.ENTITIES,Widget.RESOURCE_PACK,Widget.GAME_CLOCK,Widget.DAY,Widget.CHUNK})group(w,Control.PREFIX);
     }
     private static Control[] range(Control first,Control last){

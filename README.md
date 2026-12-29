@@ -2,7 +2,7 @@
 
 A free Minecraft client for 1.8.9 and 1.7.10, built for FPS. It's in beta, so expect some bugs. You can report them here or in the [Discord](https://discord.gg/gsPv4pDJqt). Website: [goreclient.com](https://goreclient.com)
 
-This repository holds the source of what players run, version 0.1.35. The renderer has its own repository: **[Velox](https://github.com/GoreClient/velox)**. It is also linked here as the `velox` folder.
+This repository holds the source of what players run, version 0.1.36. The renderer has its own repository: **[Velox](https://github.com/GoreClient/velox)**. It is also linked here as the `velox` folder.
 
 ## Download
 

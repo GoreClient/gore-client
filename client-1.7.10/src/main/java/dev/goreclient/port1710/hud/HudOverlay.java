@@ -130,7 +130,7 @@ public final class HudOverlay {
 
     public static boolean compactText(Widget widget, Layout style, String label) {
         return !widget.live && !style.options.on(GRAPH) && !(widget==Widget.ARMOR&&armorGraphics(style.options)) && style.scale==100 && style.color==0 && style.background==0 && style.shadow
-            && !style.options.on(CUSTOM_SHADOW)&&!style.options.on(DURABILITY)&&!style.options.on(AXIS_COLORS)
+            && !style.options.on(CUSTOM_SHADOW)&&!style.options.on(DURABILITY)&&!style.options.on(AXIS_COLORS)&&!style.options.on(SAT_COLORS)
             && style.options.get(PAD_LEFT)==3&&style.options.get(PAD_TOP)==2
             && style.options.get(PAD_RIGHT)==3&&style.options.get(PAD_BOTTOM)==2
             && label.indexOf('§')<0&&label.indexOf('\n')<0;
@@ -218,7 +218,7 @@ public final class HudOverlay {
             HudOptions o=l.options;
             // The media card draws its own background, with smooth corners.
             if(l.background>0&&widget!=Widget.MEDIA)box(0,0,w,h,o.get(RADIUS),l.background*255/100<<24|StudioColors.argb(o.get(BG_COLOR))&0xffffff);
-            int color=StudioColors.argb(l.color);
+            int color=widget==Widget.SATURATION&&o.on(SAT_COLORS)?saturationColor(dev.goreclient.port1710.studio.Saturation.level(game)):StudioColors.argb(l.color);
             if (widget.live) {
                 HudLiveWidgets.draw(game,text,widget,delta,color,l.shadow);
                 return;
@@ -254,6 +254,10 @@ public final class HudOverlay {
         }finally{LegacyGuiGl.popMatrix();}
     }
 
+    /** Red when it is gone, green when it is full. */
+    static int saturationColor(float level){
+        return level<=0?0xffff5555:level<=5?0xffff9a55:level<=10?0xffffe066:level<=15?0xffb8f07a:0xff6ee787;
+    }
     static void box(int x,int y,int w,int h,int radius,int color){
         int r=Math.min(radius,Math.min(w,h)/2);
         if(h>2*r)GuiElement.fill(x,y+r,x+w,y+h-r,color);
@@ -340,6 +344,7 @@ public final class HudOverlay {
                 String number=String.format(java.util.Locale.ROOT,"%.1f",sat);
                 String bars="||||||||||".substring(0,Math.max(0,Math.min(10,Math.round(sat/2))));
                 int format=StudioConfig.layout(widget).format;
+                if(format==3)return o.on(SAT_DECIMALS)?number:Integer.toString(Math.round(sat));
                 return format==0?"Sat "+number:format==1?"Sat "+bars:"Sat "+bars+"  "+number;
             case EFFECTS:
                 if(game.player==null || game.player.getStatusEffects().isEmpty())return "";

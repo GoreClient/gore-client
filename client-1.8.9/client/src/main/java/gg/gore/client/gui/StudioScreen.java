@@ -397,6 +397,7 @@ public final class StudioScreen extends IronScreen {
         if(entry==Mod.PARTY)return aliasPrefix(needle,"friends","group","invite");
         if(entry==Mod.PING)return aliasPrefix(needle,"marker","point","ping");
         if(entry==Mod.CENTERED_INVENTORY)return aliasPrefix(needle,"inventory","inv","center","centre","potion","effect");
+        if(entry==Widget.SATURATION)return aliasPrefix(needle,"hunger","food","cheatbreaker","number");
         if(entry==Mod.HUNGER_SATURATION)return aliasPrefix(needle,"saturation","food","appleskin","hunger bar");
         if(entry==Mod.CLEAR_GLASS)return aliasPrefix(needle,"glass","invisible glass","transparent glass","clearglass");
         if(entry==Mod.TNT_TIMER)return aliasPrefix(needle,"fuse","countdown","explosion","timer","bomb");
@@ -620,6 +621,17 @@ public final class StudioScreen extends IronScreen {
         if(m==Mod.ZOOM)list.add(bindRow(StudioInput.Action.SECOND_ZOOM));
         if(m==Mod.TIME){list.add(bindRow(StudioInput.Action.EARLIER));list.add(bindRow(StudioInput.Action.LATER));}
         if(m==Mod.CHAT)list.add(keys("chatoptions","Minecraft chat options","",120,new Key("Open",false,()->minecraft.openScreen(new ChatOptionsScreen(this,minecraft.options)))));
+        if(m==Mod.HUNGER_SATURATION){
+            boolean on=HudProfiles.get().enabled(Widget.SATURATION);
+            list.add(keys("number","Saturation number","Shows it as a number you can put anywhere.",120,new Key(on?"Options":"Add to HUD",false,()->{
+                if(!on){
+                    Layout l=StudioConfig.layout(Widget.SATURATION);
+                    if(l.format==0)edit(l,()->l.format=3);
+                    attempt(()->HudProfiles.get().toggle(Widget.SATURATION));
+                }
+                show(Widget.SATURATION,false);
+            })));
+        }
         if(m==Mod.PARTY||m==Mod.TEAM_TAGGER||m==Mod.WAYPOINTS){
             Page next=m==Mod.PARTY?Page.PARTY:m==Mod.TEAM_TAGGER?Page.TEAM:Page.WAYPOINTS;
             list.add(keys("manage",m==Mod.PARTY?"Your party":m==Mod.TEAM_TAGGER?"Marked players":"Saved waypoints","",120,new Key("Open",false,()->open(next))));
@@ -810,10 +822,13 @@ public final class StudioScreen extends IronScreen {
         }
         if(w==Widget.ARMOR||w==Widget.SATURATION||w==Widget.EFFECTS){
             String[] names=w==Widget.ARMOR?new String[]{"Durability","Percent","Both"}:
-                w==Widget.SATURATION?new String[]{"Value","Bars","Both"}:new String[]{"Timed","Names"};
-            list.add(choice(k+"format","Format","",names,names.length==3?l.format:l.format==1?1:0,v->edit(l,()->l.format=v)));
+                w==Widget.SATURATION?new String[]{"Value","Bars","Both","Number only"}:new String[]{"Timed","Names"};
+            list.add(choice(k+"format","Format","",names,names.length>2?l.format:l.format==1?1:0,v->edit(l,()->l.format=v)));
         }
-        for(Control c:HudOptions.menu(w))controlRow(k+c.name(),l,c,list);
+        for(Control c:HudOptions.menu(w)){
+            if(c==Control.SAT_DECIMALS&&l.format!=3)continue; // the other formats always show them
+            controlRow(k+c.name(),l,c,list);
+        }
         boolean text=w!=Widget.KEYSTROKES&&w!=Widget.COMPASS&&w!=Widget.MEDIA;
         Key copy=new Key("Copy",false,()->{
             styleCopy=new Layout();copiedText=text;styleCopy.copyStyle(l,text);
