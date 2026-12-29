@@ -40,7 +40,6 @@ abstract class ClientLifecycle {
     }
     @Inject(method="unlockMouse()V",at=@At("HEAD"),require=1,allow=1)
     private void gore1710$releaseMouse(CallbackInfo ci) {
-        PortRawMouse.reset();
         StudioInput.suspendHudVisibility();
     }
 
@@ -74,6 +73,11 @@ abstract class ClientLifecycle {
         dev.goreclient.port1710.studio.SneakEase.tick(game.camera);
         GoreCloudCosmetics.tick((Minecraft)(Object)this);
         dev.goreclient.port1710.party.Party.tick(game);
+        dev.goreclient.port1710.party.SupportInfo.tick(game);
+        if (game.screen instanceof net.minecraft.client.gui.screen.menu.TitleScreen && dev.goreclient.port1710.studio.GoreCloudCosmetics.online()) {
+            net.minecraft.client.gui.screen.Screen notice = dev.goreclient.port1710.gui.SupportNotice.due(game.screen);
+            if (notice != null) game.openScreen(notice);
+        }
         dev.goreclient.port1710.studio.Saturation.tick(game);
         dev.goreclient.port1710.performance.ClearGlass.tick(game);
     }

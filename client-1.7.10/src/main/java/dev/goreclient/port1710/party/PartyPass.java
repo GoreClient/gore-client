@@ -27,10 +27,12 @@ public final class PartyPass {
         return encode(o.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    String sign(String nonce) throws GeneralSecurityException {
+    String sign(String nonce) throws GeneralSecurityException { return signText("gore:party:connect:v1:" + nonce + ":" + id); }
+
+    String signText(String text) throws GeneralSecurityException {
         Signature s = Signature.getInstance("SHA256withECDSA");
         s.initSign(signer);
-        s.update(("gore:party:connect:v1:" + nonce + ":" + id).getBytes(StandardCharsets.UTF_8));
+        s.update(text.getBytes(StandardCharsets.UTF_8));
         return encode(s.sign());
     }
 

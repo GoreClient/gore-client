@@ -220,6 +220,11 @@ abstract class MinecraftMixin {
         gg.gore.client.studio.StudioInput.tickHudVisibility((Minecraft)(Object)this);
         gg.gore.client.studio.GoreCloudCosmetics.tick((Minecraft)(Object)this);
         gg.gore.client.party.Party.tick((Minecraft)(Object)this);
+        gg.gore.client.party.SupportInfo.tick(((Minecraft)(Object)this));
+        if (((Minecraft)(Object)this).screen instanceof net.minecraft.client.gui.screen.TitleScreen && gg.gore.client.studio.GoreCloudCosmetics.online()) {
+            net.minecraft.client.gui.screen.Screen notice = gg.gore.client.gui.SupportNotice.due(((Minecraft)(Object)this).screen);
+            if (notice != null) ((Minecraft)(Object)this).openScreen(notice);
+        }
         gg.gore.client.studio.BarrierOutlines.tick((Minecraft)(Object)this);
         gg.gore.client.studio.Saturation.tick((Minecraft)(Object)this);
         gg.gore.client.performance.ClearGlass.tick((Minecraft)(Object)this);

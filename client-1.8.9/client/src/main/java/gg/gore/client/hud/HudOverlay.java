@@ -248,7 +248,7 @@ public final class HudOverlay {
             HudOptions o=l.options;
             // The media card draws its own background, with smooth corners.
             if(l.background>0&&widget!=Widget.MEDIA)box(0,0,w,h,o.get(RADIUS),l.background*255/100<<24|StudioColors.argb(o.get(BG_COLOR))&0xffffff);
-            int color=widget==Widget.SATURATION&&o.on(SAT_COLORS)?saturationColor(gg.gore.client.studio.Saturation.level(game)):StudioColors.argb(l.color);
+            int color=widget==Widget.SATURATION&&o.on(SAT_COLORS)?saturationColor(o,gg.gore.client.studio.Saturation.level(game)):StudioColors.argb(l.color);
             if (widget.live) {
                 HudLiveWidgets.draw(game,text,widget,delta,color,l.shadow);
                 return;
@@ -286,8 +286,15 @@ public final class HudOverlay {
     }
 
     /** Red when it is gone, green when it is full. */
-    static int saturationColor(float level){
-        return level<=0?0xffff5555:level<=5?0xffff9a55:level<=10?0xffffe066:level<=15?0xffb8f07a:0xff6ee787;
+    /** Up to 0, 5, 10 and 15, and above that. */
+    static int saturationColor(HudOptions o,float level){
+        return StudioColors.argb(o.get(level<=0?SAT_EMPTY:level<=5?SAT_LOW:level<=10?SAT_MEDIUM:level<=15?SAT_HIGH:SAT_HIGHEST));
+    }
+    /** Only the number. Goes through the short decimal form, so 14.4 never shows as 14.39999. */
+    static String saturationNumber(HudOptions o,float level){
+        java.math.BigDecimal n=new java.math.BigDecimal(Float.toString(level)).setScale(o.get(SAT_DECIMALS),java.math.RoundingMode.HALF_EVEN);
+        if(!o.on(SAT_ZEROS))n=n.signum()==0?java.math.BigDecimal.ZERO:n.stripTrailingZeros();
+        return n.toPlainString();
     }
     static void box(int x,int y,int w,int h,int radius,int color){
         int r=Math.min(radius,Math.min(w,h)/2);
@@ -377,7 +384,7 @@ public final class HudOverlay {
                 String number=String.format(java.util.Locale.ROOT,"%.1f",sat);
                 String bars="||||||||||".substring(0,Math.max(0,Math.min(10,Math.round(sat/2))));
                 int format=StudioConfig.layout(widget).format;
-                if(format==3)return o.on(SAT_DECIMALS)?number:Integer.toString(Math.round(sat));
+                if(format==3)return saturationNumber(o,sat);
                 return format==0?"Sat "+number:format==1?"Sat "+bars:"Sat "+bars+"  "+number;
             case EFFECTS:
                 if(game.player==null || game.player.getStatusEffects().isEmpty())return "";

@@ -76,7 +76,7 @@ public final class GoreCloudCosmetics {
     }
     // Quick join is on a server before the first check can finish. Try again there, then less and less often.
     private static void recheck(Minecraft game,long now){
-        if(ready(game)||checking.get()||game.player.ticks<100||nextCheck!=0&&now-nextCheck<0)return;
+        if(ready(game)||checking.get()||game.player.ticks<20||nextCheck!=0&&now-nextCheck<0)return;
         check(game,game.getNetworkHandler());
     }
     private static void check(Minecraft game,ClientPlayNetworkHandler joined){
@@ -143,6 +143,8 @@ public final class GoreCloudCosmetics {
     public static dev.goreclient.port1710.party.PartyPass partyPass(){return grant==null?null:party;}
     /** This account passed the check, whatever it was given. */
     public static boolean checked(){return grant!=null;}
+    /** Account checks are part of this build. Not in tests with a pretend account. */
+    public static boolean online(){return GoreCosmeticsHttp.publicEnabled();}
     // Optional part of the sign-in answer. Without it cosmetics work as before and parties stay unavailable.
     private static dev.goreclient.port1710.party.PartyPass partyPass(JsonObject result,String id,String pub,long expires,java.security.KeyPair keys){
         try{
@@ -366,9 +368,44 @@ public final class GoreCloudCosmetics {
     private static String wire(UUID id){return id.toString().replace("-","");}
 
 
+    private static String roomServer,roomScope;
+    private static final Map<UUID,String> tags=new HashMap<>();
+    /** Joins the live list as soon as we connect to a server, and shows our own cape there once we are in its world. */
+    private static void room(Minecraft game,ClientPlayNetworkHandler net){
+        String server=game.getCurrentServerEntry()==null||game.isIntegratedServerRunning()||game.world==null&&!connecting(game)?null:game.getCurrentServerEntry().ip;
+        if(!java.util.Objects.equals(server,roomServer)){
+            roomServer=server;tags.clear();
+            String realm=server==null||!GoreCosmeticsHttp.publicEnabled()?null:PresenceScope.scope(server);
+            try{roomScope=realm==null?null:publicRealm(realm);}catch(IOException unavailable){roomScope=null;}
+        }
+        boolean joined=trustedRoster(game,net)&&GoreCosmetics.boundTo(self(game));
+        dev.goreclient.port1710.party.LookRoom.tick(ready(game)?partyPass():null,roomScope,!joined?null:capeShown(game)?GoreCosmetics.cape().shareKey():GoreCosmetics.Cape.OFF.shareKey());
+    }
+    private static boolean connecting(Minecraft game){return game.screen instanceof net.minecraft.client.gui.screen.menu.multiplayer.ConnectScreen;}
+    private static final Look[] LIVE_LOOKS=java.util.Arrays.stream(GoreCosmetics.Cape.values()).map(cape->new Look(cape,0)).toArray(Look[]::new);
+    /** The live list knows best. Players on older versions are only in the answers we asked for. */
+    private static Look look(UUID id){
+        if(id==null)return null;
+        GoreCosmetics.Cape cape=live(id);
+        if(cape!=null)return LIVE_LOOKS[cape.ordinal()];
+        Look look=looks.get(id);
+        return look!=null&&System.nanoTime()-look.deadline<0?look:null;
+    }
+    /** From the live list, or null. */
+    private static GoreCosmetics.Cape live(UUID id){
+        if(roomScope==null||!dev.goreclient.port1710.party.LookRoom.any())return null;
+        String tag=tags.get(id);
+        if(tag==null){if(tags.size()>4096)tags.clear();tags.put(id,tag=PresenceScope.tag(roomScope,id).substring(0,32));}
+        String key=dev.goreclient.port1710.party.LookRoom.cape(tag);
+        if(key==null)return null;
+        GoreCosmetics.Cape cape=GoreCosmetics.remoteCape(key);
+        return cape==null?GoreCosmetics.Cape.OFF:cape;   // a cape from a newer version: the badge only
+    }
+
     public static void tick(Minecraft game){
         if(!LIVE)return;
         ClientPlayNetworkHandler net=game.getNetworkHandler();
+        room(game,net);
         if(!trustedRoster(game,net)||game.getCurrentServerEntry()==null){
             if(connection!=null)reset();
             completed=null;published=null;return;
@@ -385,7 +422,7 @@ public final class GoreCloudCosmetics {
             reset();connection=net;world=game.world;account=game.getSession();
             scope=PresenceScope.scope(game.getCurrentServerEntry().ip);
             same=same&&scope!=null&&scope.equals(previousScope);
-            nextClaim=same?previous:now+4*SECOND;
+            nextClaim=same?previous:now+SECOND;
             if(same)looks.putAll(known);else met.clear();
             if(same&&!previousDenial.isEmpty()){proofDenied=previousDenial;status=proofDenied;}
             if(same&&accepted&&selectionReady(game)){
@@ -453,11 +490,12 @@ public final class GoreCloudCosmetics {
         for(Object node:game.world.players){
             UUID id=node instanceof PlayerEntity?id((PlayerEntity)node):null;
             if(id==null||id.equals(own))continue;
-            near.add(id);met.put(((PlayerEntity)node).getGameProfile().getName(),id);
+            if(live(id)==null)near.add(id);
+            met.put(((PlayerEntity)node).getGameProfile().getName(),id);
         }
         for(Object row:net.onlinePlayers){
             UUID id=row instanceof PlayerInfo?met.get(((PlayerInfo)row).name):null;
-            if(id!=null)roster.add(id);
+            if(id!=null&&live(id)==null)roster.add(id);
         }
         List<UUID> batch=queue.next(now,near,looks.keySet(),roster);
         if(batch.isEmpty()||!queue.hurry()&&lastLookup!=0&&now-lastLookup<12*SECOND)return;
@@ -574,9 +612,7 @@ public final class GoreCloudCosmetics {
     private static Look find(Minecraft game,PlayerEntity actor){
         if(game==null||!sameWorld(game)||actor==null||actor==game.player||actor.world!=game.world
                 ||actor.isInvisible()||actor.isInvisibleTo(game.player))return null;
-        UUID id=id(actor);
-        Look look=id==null?null:looks.get(id);
-        return look!=null&&System.nanoTime()-look.deadline<0?look:null;
+        return look(id(actor));
     }
     public static boolean badge(Minecraft game,PlayerEntity actor){return find(game,actor)!=null;}
     // Only called from the pinned vanilla Tab name draw, with its exact row name.
@@ -585,8 +621,7 @@ public final class GoreCloudCosmetics {
         PlayerEntity actor=game.world.getPlayer(name);
         if(actor!=null)return actor.getGameProfile()!=null&&name.equals(actor.getGameProfile().getName())
                 &&(actor==game.player||find(game,actor)!=null);
-        Look look=sameWorld(game)?looks.get(met.get(name)):null;   // listed, but not around here
-        return look!=null&&System.nanoTime()-look.deadline<0;
+        return sameWorld(game)&&look(met.get(name))!=null;   // listed, but not around here
     }
     public static Identifier cape(Minecraft game,PlayerEntity actor){
         Look look=find(game,actor);

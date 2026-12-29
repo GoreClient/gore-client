@@ -53,6 +53,7 @@ enum File {
     Packs(u8),
     Sprint,
     Visibility,
+    Support,
     Cape(String),
     Waypoints,
     Servers,
@@ -69,6 +70,7 @@ impl File {
             Servers => "servers.dat".into(),
             // Both versions write this one here.
             Visibility => "config/gore-cosmetics-visibility.txt".into(),
+            Support => "config/gore-support.txt".into(),
             Performance if edition == MODERN => "gore-performance.properties".into(),
             Performance => "config/gore-1710/performance.properties".into(),
             Studio => gore("gore-studio.properties", "studio.properties"),
@@ -449,6 +451,7 @@ fn home(edition: usize, key: &str) -> File {
         "k" => Packs(name.parse().unwrap_or(0)),
         "t" if name == "sprint" => Sprint,
         "t" if name == "visibility" => Visibility,
+        "t" if name == "support" => Support,
         "t" => Cape(name.trim_start_matches("cape.").into()),
         _ if name == "servers" => Servers,
         _ if name == "blocked" => Blocked,
@@ -528,7 +531,7 @@ fn capes(game: &Path, edition: usize) -> Vec<String> {
     found
 }
 fn all_files(capes: &BTreeSet<String>) -> Vec<File> {
-    let mut all = vec![Options, Studio, Hud, Performance, Filters, Sprint, Visibility, Waypoints, Servers, Blocked, Marked];
+    let mut all = vec![Options, Studio, Hud, Performance, Filters, Sprint, Visibility, Support, Waypoints, Servers, Blocked, Marked];
     all.extend((1..=4).map(Packs));
     all.extend(capes.iter().cloned().map(Cape));
     all
@@ -581,7 +584,7 @@ impl Side {
                 ensure!(formats::players(&raw, file.players().unwrap_or(0)).is_some(), "damaged player list");
                 Doc::Raw(raw.clone())
             }
-            Sprint | Visibility | Cape(_) => Doc::Raw(raw.clone()),
+            Sprint | Visibility | Support | Cape(_) => Doc::Raw(raw.clone()),
         };
         Ok(Some(Found { raw: own.then_some(raw), doc, changed }))
     }
@@ -708,6 +711,7 @@ impl Side {
             match file {
                 Sprint => found.push(("t.sprint".into(), word())),
                 Visibility => found.push(("t.visibility".into(), word())),
+                Support => found.push(("t.support".into(), word())),
                 Cape(id) => found.push((format!("t.cape.{id}"), word())),
                 Waypoints => found.push(("x.waypoints".into(), Some(hash(bytes)))),
                 Servers => found.push(("x.servers".into(), Some(hash(bytes)))),

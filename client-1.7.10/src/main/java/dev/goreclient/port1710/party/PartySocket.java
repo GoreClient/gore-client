@@ -45,7 +45,9 @@ final class PartySocket implements Closeable {
         return "wss".equals(uri.getScheme()) || "ws".equals(uri.getScheme()) && "127.0.0.1".equals(host);
     }
 
-    PartySocket(URI uri, String pass, int quiet) throws IOException {
+    PartySocket(URI uri, String pass, int quiet) throws IOException { this(uri, pass, quiet, ""); }
+    /** More headers, each with its line end. */
+    PartySocket(URI uri, String pass, int quiet, String more) throws IOException {
         if (!allowed(uri)) throw new IOException("Party address not allowed");
         boolean secure = "wss".equals(uri.getScheme());
         int port = uri.getPort() > 0 ? uri.getPort() : secure ? 443 : 80;
@@ -69,7 +71,7 @@ final class PartySocket implements Closeable {
             String key = Base64.getEncoder().encodeToString(nonce);
             out.write(("GET " + uri.getRawPath() + " HTTP/1.1\r\nHost: " + uri.getHost() + (uri.getPort() > 0 ? ":" + port : "")
                 + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key
-                + "\r\nUser-Agent: GoreClient (Java; party)\r\nX-Gore-Party: " + pass + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                + "\r\nUser-Agent: GoreClient (Java; party)\r\nX-Gore-Party: " + pass + "\r\n" + more + "\r\n").getBytes(StandardCharsets.US_ASCII));
             out.flush();
             String[] status = line().split(" ", 3);
             if (status.length < 2 || !status[1].matches("[0-9]{3}")) throw new IOException("Not a web service");

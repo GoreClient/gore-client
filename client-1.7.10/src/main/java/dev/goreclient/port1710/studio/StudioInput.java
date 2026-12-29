@@ -119,7 +119,7 @@ public final class StudioInput {
         if(Mod.ZOOM.enabled && lens.bindings(Action.ZOOM.key,Action.SECOND_ZOOM.key,Mod.ZOOM.get(2)==1)){
             zoom=false;zoomEdge=false;
         }
-        if(world!=game.world){world=game.world;skyOffset=0;PortRawMouse.reset();resetZoom();freelook=false;freeCamera.hold(null,0,0);}
+        if(world!=game.world){world=game.world;skyOffset=0;resetZoom();freelook=false;freeCamera.hold(null,0,0);}
         boolean play=game.world!=null && game.player!=null && game.focused && game.screen==null && org.lwjgl.opengl.Display.isActive();
         if(!Mod.TIME.enabled||game.world==null)skyOffset=0;
         sprint=Latch.SPRINT.frame(Mod.SPRINT.enabled,play,down(game.options.sprintKey.getKeyCode()));
@@ -235,6 +235,15 @@ public final class StudioInput {
             freeCamera.exitRender(previous);
         }
     }
-    public static void applyRaw() { PortRawMouse.apply(Mod.RAW.enabled && Mod.RAW.get(0)==0); }
+    public static boolean rawSupported=true;
+    /** The window library already reads the mouse raw. This only decides whether it adds the acceleration set in Windows. */
+    public static void applyRaw(){
+        try {
+            Class<?> surface=Class.forName("pl.tomgirl.pylon.window.DisplaySdl");
+            Object window=surface.getMethod("instance").invoke(null);
+            surface.getMethod("setRawInput",boolean.class).invoke(window,Mod.RAW.enabled && Mod.RAW.get(0)==0);
+            rawSupported=true;
+        }catch(ReflectiveOperationException|LinkageError e){rawSupported=false;}
+    }
     private StudioInput(){}
 }

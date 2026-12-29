@@ -826,7 +826,9 @@ public final class StudioScreen extends IronScreen {
             list.add(choice(k+"format","Format","",names,names.length>2?l.format:l.format==1?1:0,v->edit(l,()->l.format=v)));
         }
         for(Control c:HudOptions.menu(w)){
-            if(c==Control.SAT_DECIMALS&&l.format!=3)continue; // the other formats always show them
+            if((c==Control.SAT_DECIMALS||c==Control.SAT_ZEROS)&&l.format!=3)continue; // the other formats always show one
+            if(c==Control.SAT_ZEROS&&!l.options.on(Control.SAT_DECIMALS))continue;
+            if(c.ordinal()>=Control.SAT_EMPTY.ordinal()&&c.ordinal()<=Control.SAT_HIGHEST.ordinal()&&!l.options.on(Control.SAT_COLORS))continue;
             controlRow(k+c.name(),l,c,list);
         }
         boolean text=w!=Widget.KEYSTROKES&&w!=Widget.COMPASS&&w!=Widget.MEDIA;
@@ -1267,6 +1269,8 @@ public final class StudioScreen extends IronScreen {
             list.add(toggle("calm","Reduce motion","",StudioConfig.reducedMotion,()->{StudioConfig.reducedMotion=!StudioConfig.reducedMotion;StudioConfig.save();}));
             list.add(toggle("discord","Discord activity",DiscordPresence.supported()?"Shows only that you play Gore Client.":"Does not work on this computer.",
                 StudioConfig.discordPresence,()->{StudioConfig.setDiscordPresence(!StudioConfig.discordPresence);StudioConfig.save();}));
+            list.add(toggle("support","Support info","Lets Gore staff see your version, PC specs and last crash to help you. Off also deletes it.",
+                gg.gore.client.party.SupportInfo.on(),()->{if(!gg.gore.client.party.SupportInfo.choose(!gg.gore.client.party.SupportInfo.on()))say("Could not save this. It counts until you close the game.");}));
             if(wh>=740){keyboard(x+(1200-1140)/2f,y+4);y+=334;}
         }
         float tall=height(list,1168)+8;

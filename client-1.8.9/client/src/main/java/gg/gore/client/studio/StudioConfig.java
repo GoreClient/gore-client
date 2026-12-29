@@ -41,7 +41,7 @@ public final class StudioConfig {
             field("Wheel step",0,5,1,1),field("Keep wheel level",0,1,0,1),
             field("Zoom sensitivity",10,200,100,5),field("Second level",2,20,8,1)),
         FREELOOK("Freelook", "Camera", "Look around without turning your player.", field("Sensitivity", 10, 200, 100, 5), field("Front view", 0, 1, 0, 1),field("Toggle freelook",0,1,0,1)),
-        RAW("Raw mouse", "Controls", "Use SDL relative motion without system scaling.", field("Use system scaling", 0, 1, 0, 1)),
+        RAW("Raw mouse", "Controls", "Ignores the mouse speed and acceleration set in Windows.", field("Keep Windows acceleration", 0, 1, 0, 1)),
         SPRINT("Toggle sprint", "Controls", "Tap the sprint key to keep sprinting. Stays on between worlds and restarts."),
         CHUNK_FADE("Chunk Fade", "Visual", "Fade distant terrain in from fog."),
         BRIGHT("Fullbright", "Visual", "Client lighting only.", field("Intensity", 1, 16, 12, 1)),

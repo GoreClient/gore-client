@@ -45,7 +45,7 @@ public final class StudioConfig {
             field("Wheel step",0,5,1,1),field("Keep wheel level",0,1,0,1),
             field("Zoom sensitivity",10,200,100,5),field("Second level",2,20,8,1)),
         FREELOOK("Freelook", "Camera", "Look around without turning your player.", field("Sensitivity", 10, 200, 100, 5), field("Front view", 0, 1, 0, 1),field("Toggle freelook",0,1,0,1)),
-        RAW("Raw Input", "Controls", "Use Windows relative mouse movement. System scaling keeps vanilla input.", field("Use system scaling", 0, 1, 0, 1)),
+        RAW("Raw mouse", "Controls", "Ignores the mouse speed and acceleration set in Windows.", field("Keep Windows acceleration", 0, 1, 0, 1)),
         SPRINT("Toggle sprint", "Controls", "Tap the sprint key to keep sprinting. Stays on between worlds and restarts."),
         BRIGHT("Fullbright", "Visual", "Client lighting only.", field("Intensity", 1, 16, 12, 1)),
         TIME("Time changer", "Visual", "Set your sky locally. Moon 0 follows the world, 1 is full and 5 is new.",
