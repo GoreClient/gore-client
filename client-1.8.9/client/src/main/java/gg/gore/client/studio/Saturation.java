@@ -1,6 +1,9 @@
 package gg.gore.client.studio;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.network.PlayerInfo;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.entity.living.effect.StatusEffect;
 import net.minecraft.entity.living.player.PlayerEntity;
 import net.minecraft.server.entity.living.player.ServerPlayerEntity;
@@ -16,6 +19,8 @@ public final class Saturation {
     private static Object where;
     private static float real = -1;
     private static double x, z;
+    private static LivingEntity target;
+    private static int hurt, since;
 
     private Saturation() {}
 
@@ -35,20 +40,45 @@ public final class Saturation {
         // Moving to another game on a network is a new world, coming back to life is not.
         if (player.world != where) { where = player.world; COUNT.reset(); }
         if (player != who) { who = player; COUNT.reborn(); }
-        COUNT.told(hearts, level, saturation, player.hasStatusEffect(StatusEffect.REGENERATION));
+        COUNT.told(hearts, level, saturation, player.hasStatusEffect(StatusEffect.REGENERATION)
+            || player.hasStatusEffect(StatusEffect.POISON) || player.hasStatusEffect(StatusEffect.WITHER) || player.isOnFire());
     }
 
-    /** Running, jumping, swimming and hitting, as the game itself counts it. */
+    /** Running, jumping and swimming, as the game itself counts it. It adds .3 for every click on a player too, the server only for hits. */
     public static void tired(PlayerEntity player, float amount) {
-        if (player == who && !player.abilities.invulnerable) COUNT.tired(amount);
+        if (player == who && !player.abilities.invulnerable && amount != .3F) COUNT.tired(amount);
+    }
+
+    /** A click on somebody. It counts once they are seen to be hurt. */
+    public static void attacked(PlayerEntity player, Entity entity) {
+        if (player != who || !(entity instanceof LivingEntity)) return;
+        if (entity != target) { target = (LivingEntity) entity; hurt = target.damagedTimer; }
+        since = 0;
+    }
+
+    private static void hits(PlayerEntity player) {
+        if (target == null) return;
+        int left = target.damagedTimer;
+        if (left > hurt && !player.abilities.invulnerable) COUNT.landed();
+        hurt = left;
+        if (++since > 40 || target.world != player.world) target = null;
+    }
+
+    /** A step has to reach the server and its answer has to come back. */
+    private static int delay(Minecraft game, PlayerEntity player) {
+        if (game.isIntegratedServerRunning() || game.getNetworkHandler() == null) return 0;
+        PlayerInfo info = game.getNetworkHandler().getOnlinePlayer(player.getUuid());
+        return info == null ? 2 : info.getPing() / 50 + 1;
     }
 
     public static void tick(Minecraft game) {
         PlayerEntity player = game.player;
-        if (player == null) { who = null; where = null; COUNT.reset(); real = -1; return; }
+        if (player == null) { who = null; where = null; target = null; COUNT.reset(); real = -1; return; }
         if (player == who) {
             double far = Math.max(Math.abs(player.x - x), Math.abs(player.z - z));
             if (far > 10) COUNT.doubt();   // nobody walks that far in one tick
+            hits(player);
+            COUNT.delay(delay(game, player));
             COUNT.tick();
         }
         x = player.x; z = player.z;

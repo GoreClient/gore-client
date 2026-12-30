@@ -3,6 +3,7 @@ package gg.gore.client.gui;
 import gg.gore.client.studio.PackProfiles;
 import gg.gore.menu.Iron;
 import gg.gore.menu.PackFolders;
+import gg.gore.menu.PackPreview;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -32,17 +33,22 @@ final class PackLibraryScreen extends IronScreen {
     private final Scroll all=new Scroll(),used=new Scroll();
     private List<String> live=new ArrayList<>();
     private int slot=1,drag=-1;
-    /** The left side: 0 Gore's packs, 1 the other clients, 2 the folders and packs of {@link #client}. */
+    /** The left side: 0 Gore's packs and the folders between them, 1 the other clients, 2 the folders and packs of {@link #client}. */
     private int view;
     private PackFolders.Client client;
-    /** Null while they are looked for. */
-    private volatile List<PackFolders.Client> clients;
+    /** Folders in Gore's own pack folder. */
+    private List<String> sorted=new ArrayList<>();
+    /** The pack that is looked at closely, its name and its picture on the graphics card. */
+    private PackPreview preview;
+    private String previewName="";
+    private Runnable previewUse;
+    private int previewPicture;
     private final Set<String> coming=new HashSet<>();
     /** Names of packs that were copied, after a +, or that could not be, after a -. */
     private final Queue<String> came=new ConcurrentLinkedQueue<>();
     private final Map<PackFolders.Pack,Integer> theirs=new HashMap<>();
     private float grabbed;
-    private boolean opened,confirm,warned;
+    private boolean opened,confirm,warned,matched;
     private List<String> beforeOnline;
     PackLibraryScreen(Screen parent){this(parent,null);}
     PackLibraryScreen(Screen parent,String firstMessage){
@@ -55,6 +61,9 @@ final class PackLibraryScreen extends IronScreen {
         live=livePacks();
         syncActivePacks(live);
         updateList();
+        sorted=PackFolders.sorted(minecraft.getResourcePacks().getDirectory());
+        PackFolders.start(minecraft.getResourcePacks().getDirectory());
+        if(!matched){matched=true;matching();}
     }
     private List<String> livePacks(){
         List<String> active=new ArrayList<>();
@@ -83,43 +92,80 @@ final class PackLibraryScreen extends IronScreen {
     }
     private void folder(){
         boolean other=view==2;
-        java.io.File dir=other?client.folders.get(0):minecraft.getResourcePacks().getDirectory();
-        try{java.awt.Desktop.getDesktop().open(dir);say(other?"Opened the pack folder of "+client.name+".":"Put packs in the folder, then press F5 here.");}
+        java.io.File dir=other&&!client.folders.isEmpty()?client.folders.get(0):minecraft.getResourcePacks().getDirectory();
+        try{java.awt.Desktop.getDesktop().open(dir);say(other?"Opened "+shown(client.name)+".":"Put packs in the folder, then press F5 here.");}
         catch(Exception|LinkageError wrong){say("Could not open "+dir.getAbsolutePath());}
     }
     private void refresh(){
         minecraft.getResourcePacks().load();
         updateList();
+        sorted=PackFolders.sorted(minecraft.getResourcePacks().getDirectory());
     }
     // ---- packs of other clients
 
-    private void show(int next,PackFolders.Client which){
-        view=next;client=which;all.set(0);
-        if(next==1&&clients==null)look();
+    private void show(int next,PackFolders.Client which){view=next;client=which;all.set(0);}
+    private boolean mine(){
+        PackFolders.Client top=client;
+        while(top.parent!=null)top=top.parent;
+        return top.name.isEmpty();
     }
-    private void up(){show(view==2&&client.parent!=null?2:view-1,view==2?client.parent:null);}
-    private static String holds(PackFolders.Client one){
-        int n=one.all(),folders=one.inside.size();
-        String packs=n==0&&one.allNewer()>0?"Only packs for newer versions":n==1?"1 pack":n+" packs";
-        return folders==0?packs:packs+", "+(folders==1?"1 folder":folders+" folders");
+    private void up(){
+        if(view==1)show(0,null);
+        else if(client.parent!=null&&!client.parent.name.isEmpty())show(2,client.parent);
+        else show(client.parent==null&&!mine()?1:0,null);
     }
-    private void open(PackFolders.Client one,float x,float ty){
-        String key="client:"+one.name;
+    private void row(String key,String icon,String title,String help,float x,float ty,Runnable run){
         boolean hot=over(x,ty,WIDE,TILE);
         if(seen(ty,TILE)){
-            tile(key,null,one.parent==null?"grid":"folder",one.parent==null?one.name:shown(one.name),holds(one),x,ty,false,hot);
+            tile(key,null,icon,title,help,x,ty,false,hot);
             Iron.icon("back",x+WIDE-52,ty+39,22,hot?Iron.LIT:Iron.MUTED,180);
         }
-        hit(key,x,ty,WIDE,TILE,()->show(2,one)).shape(18,false);
+        hit(key,x,ty,WIDE,TILE,run).shape(18,false);
     }
-    private void look(){
-        clients=null;
-        Thread search=new Thread(()->{
-            List<PackFolders.Client> found;
-            try{found=PackFolders.look();}catch(RuntimeException wrong){found=new ArrayList<>();}
-            clients=found;
-        },"Gore pack folders");
-        search.setDaemon(true);search.start();
+    private void open(PackFolders.Client one,float x,float ty){
+        row("client:"+one.name,one.parent==null?"grid":"folder",one.parent==null?one.name:shown(one.name),PackFolders.holds(one),x,ty,()->show(2,one));
+    }
+    private void open(String name,float x,float ty){
+        PackFolders.Client one=PackFolders.mine(name);
+        row("mine:"+name,"folder",name,one==null?"Reading...":PackFolders.holds(one),x,ty,()->{
+            PackFolders.Client now=PackFolders.mine(name);
+            if(now==null)say("Still reading that folder.");
+            else show(2,now);
+        });
+    }
+    // ---- a closer look at one pack
+
+    private void look(java.io.File file,String name,Runnable use){
+        lookAway();
+        preview=PackPreview.of(file);previewName=shown(name);previewUse=use;
+    }
+    private void lookAway(){
+        preview=null;previewUse=null;
+        if(previewPicture!=0)GL11.glDeleteTextures(previewPicture);
+        previewPicture=0;
+    }
+    /** The eye at the end of a pack. */
+    private void eye(String key,float x,float ty,Runnable look){
+        if(seen(ty,TILE))forge.ghost("eye:"+key,"modFREELOOK",x+WIDE-112,ty+28,44,26,Iron.MUTED,over(x+WIDE-112,ty+28,44,44),false);
+        hit("eye:"+key,x+WIDE-112,ty+28,44,44,look).quiet();
+    }
+    private void paintPreview(){
+        float w=PackPreview.W+56,h=PackPreview.H+172,x=wx+(ww-w)/2,y=wy+(wh-h)/2;
+        dim(.55f);
+        hit("preview:out",-9999,-9999,99999,99999,this::lookAway).quiet();
+        hit("preview:in",x,y,w,h,null).quiet();
+        Iron.window(x,y,w,h,24,74,0,0,0,0);
+        Iron.text(Iron.fit(previewName,w-120,26,Iron.BOLD),x+28,y+38,26,Iron.BOLD,Iron.INK);
+        ghost("preview:close","close",null,x+w-64,y+14,46,26,Iron.MUTED,false,this::lookAway);
+        float py=y+90;
+        Iron.fill(x+20,py-8,w-40,PackPreview.H+16,Iron.PIT);
+        if(previewPicture!=0)Iron.image(previewPicture,x+28,py,PackPreview.W,PackPreview.H,0,0,1,1,true);
+        else Iron.text(preview.broken?"This pack could not be read.":"Reading the pack...",x+44,py+34,20,Iron.THIN,Iron.SOFT);
+        float by=y+h-62;
+        if(previewUse!=null){
+            String use="Use this pack";
+            button("preview:use",use,x+w-28-wide(use)-20,by,wide(use)+20,46,21,true,()->{Runnable run=previewUse;lookAway();run.run();});
+        }
     }
     private void take(PackFolders.Pack pack){
         if(selected.contains(pack.name)){say("That pack is in use already.");return;}
@@ -152,7 +198,12 @@ final class PackLibraryScreen extends IronScreen {
         for(int id:theirs.values())if(id!=0)GL11.glDeleteTextures(id);
         theirs.clear();
     }
-    @Override public void removed(){super.removed();forget();}
+    @Override public void removed(){super.removed();forget();lookAway();}
+    private static String names(List<PackFolders.Client> all){
+        StringBuilder s=new StringBuilder();
+        for(PackFolders.Client one:all)s.append(s.length()==0?"":", ").append(one.name);
+        return s.toString();
+    }
     private static String shown(String name){
         return (name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")?name.substring(0,name.length()-4):name).replaceAll("§.","");
     }
@@ -165,19 +216,31 @@ final class PackLibraryScreen extends IronScreen {
         available.sort(String.CASE_INSENSITIVE_ORDER);
         confirm=false;warned=false;
     }
+    /** The set that is on now. */
+    private void matching(){
+        for(int i=1;i<=4;i++)try{
+            if(live.equals(PackProfiles.load(i))){slot=i;return;}
+        }catch(Exception unreadable){/* it says so when it is chosen */}
+    }
     private void profile(boolean save){
         try{
             if(save){
                 if(!confirm&&PackProfiles.load(slot)!=null){
-                    confirm=true;say("Press Save again to replace set "+slot+".");return;
+                    confirm=true;say("Press Replace to put these packs in set "+slot+".");return;
                 }
                 PackProfiles.save(slot,selected);
                 say("Saved set "+slot+".");
             }else{
                 List<String> names=PackProfiles.load(slot);
-                if(names==null){say("Set "+slot+" is empty.");return;}
+                if(names==null){say("Set "+slot+" is empty. Press Save to keep the packs in use in it.");return;}
+                int all=names.size();
+                names.removeIf(name->!known.containsKey(name));
                 selected.clear();selected.addAll(names);used.set(0);
-                say("Loaded set "+slot+". Press Apply to use it.");
+                updateList();
+                if(selected.equals(live))say("Set "+slot+" is on.");
+                else apply();
+                if(names.size()<all)say("Set "+slot+": "+(all-names.size()==1?"1 pack is":(all-names.size())+" packs are")+" gone, the others are on.");
+                return;
             }
             updateList();
         }catch(Exception e){say("Could not read or save that set.");}
@@ -225,7 +288,7 @@ final class PackLibraryScreen extends IronScreen {
             else minecraft.openScreen(parent);
         });
     }
-    @Override void back(){if(view>0)up();else leave(()->minecraft.openScreen(parent));}
+    @Override void back(){if(preview!=null)lookAway();else if(view>0)up();else leave(()->minecraft.openScreen(parent));}
     @Override void release(){drag=-1;super.release();}
     /** Puts the pack that is being dragged at another place. */
     private void carry(int to){
@@ -235,7 +298,8 @@ final class PackLibraryScreen extends IronScreen {
         confirm=false;warned=false;
     }
     @Override boolean typed(char ch,int key){
-        if(key==Keyboard.KEY_F5){refresh();forget();if(view>0){view=1;client=null;look();}else clients=null;return true;}
+        if(key==Keyboard.KEY_F5){refresh();forget();if(view==2)show(mine()?0:1,null);PackFolders.start(minecraft.getResourcePacks().getDirectory());return true;}
+        if(preview!=null)return key!=Keyboard.KEY_TAB&&!enter(key);
         if(focus!=null&&focus.startsWith("use:")&&ctrl()&&(key==Keyboard.KEY_UP||key==Keyboard.KEY_DOWN)){
             drag=selected.indexOf(focus.substring(4));
             carry(drag+(key==Keyboard.KEY_UP?-1:1));
@@ -261,18 +325,20 @@ final class PackLibraryScreen extends IronScreen {
     @Override void before(){
         if(minecraft.world==null)gg.gore.menu.GoreTitle.backdrop(minecraft);
         arrived();
-        // Two pictures a frame at most, only of packs that can be seen.
-        int budget=2;
-        if(view==2)for(int n=client.inside.size(),i=Math.max(n,(int)(all.pos/STEP));i-n<client.packs.size()&&i*STEP<all.pos+Math.max(all.h,600)&&budget>0;i++){
+        if(preview!=null&&previewPicture==0&&preview.pixels!=null)previewPicture=Iron.picture(PackPreview.W,PackPreview.H,PackPreview.rgba(preview.pixels));
+        // A few small pictures a frame, only of packs that can be seen. Gore's own are read by the game in their full size: two at most.
+        int budget=2,small=8;
+        if(view==2)for(int n=client.inside.size(),i=Math.max(n,(int)(all.pos/STEP));i-n<client.packs.size()&&i*STEP<all.pos+Math.max(all.h,600)&&small>0;i++){
             PackFolders.Pack pack=client.packs.get(i-n);
             if(theirs.containsKey(pack))continue;
-            budget--;
+            small--;
             theirs.put(pack,pack.picture==null?0:Iron.picture(64,64,pack.picture));
         }
         for(int side=view==0?0:1;side<2;side++){
             List<String> names=side==0?available:selected;
             Scroll s=side==0?all:used;
-            for(int i=Math.max(0,(int)(s.pos/STEP));i<names.size()&&i*STEP<s.pos+Math.max(s.h,600)&&budget>0;i++){
+            int before=side==0?1+sorted.size():0;
+            for(int i=Math.max(0,(int)(s.pos/STEP)-before);i<names.size()&&(i+before)*STEP<s.pos+Math.max(s.h,600)&&budget>0;i++){
                 String name=names.get(i);
                 ResourcePacks.Entry e=known.get(name);
                 if(e==null||pictures.containsKey(name))continue;
@@ -297,7 +363,7 @@ final class PackLibraryScreen extends IronScreen {
         words(title,help,x,y,on);
     }
     private void words(String title,String help,float x,float y,boolean on){
-        float room=WIDE-104-70;
+        float room=WIDE-104-120;
         title=Iron.fit(title,room,23,Iron.BOLD);
         float line=help.isEmpty()?50:38;
         if(on)Iron.text(title,x+104,y+line+2,23,Iron.BOLD,Iron.CLOT);
@@ -305,6 +371,11 @@ final class PackLibraryScreen extends IronScreen {
         Iron.text(Iron.fit(help,room,18,Iron.THIN),x+104,y+66,18,Iron.THIN,on?Iron.ON_SOFT:Iron.SOFT);
     }
     @Override void paint(){
+        cover(preview!=null);
+        paintLists();
+        if(preview!=null){Iron.flush();cover(false);paintPreview();}
+    }
+    private void paintLists(){
         dim(.38f);
         shell(null,0,0,0,0,true);
         StudioScreen studio=parent instanceof StudioScreen?(StudioScreen)parent:null;
@@ -315,8 +386,7 @@ final class PackLibraryScreen extends IronScreen {
         float at=x+4;
         Iron.text("Set",at,bar+24,22,Iron.BOLD,Iron.SOFT);
         at+=Iron.width("Set",22,Iron.BOLD)+12;
-        at=chips("set",new String[]{"1","2","3","4"},slot-1,at,bar+4,40,22,15,i->{slot=i+1;confirm=false;})+12;
-        at+=word("load","Load",at,bar+1,46,false,()->profile(false))+8;
+        at=chips("set",new String[]{"1","2","3","4"},slot-1,at,bar+4,40,22,15,i->{slot=i+1;confirm=false;profile(false);})+12;
         word("save",confirm?"Replace":"Save",at,bar+1,46,confirm,()->profile(true));
         right-=wide("Online packs");
         word("online","Online packs",right,bar+1,46,false,this::online);
@@ -324,13 +394,14 @@ final class PackLibraryScreen extends IronScreen {
         word("folder","Open pack folder",right,bar+1,46,false,this::folder);
 
         float top=wy+216,h=wy+wh-26-66-top;
-        String left=view==0?"Other clients":"Back";
-        Iron.text(view==0?"Your packs":view==1?"Other clients":client.parent==null?client.name:Iron.fit(shown(client.name),WIDE-160,24,Iron.BOLD),x+4,wy+190,24,Iron.BOLD,Iron.INK);
-        word("view",left,x+WIDE-wide(left),wy+169,42,false,()->{if(view==0)show(1,null);else up();});
+        Iron.text(view==0?"Your packs":view==1?"Other clients":client.parent==null&&!client.name.isEmpty()?client.name:Iron.fit(shown(client.name),WIDE-160,24,Iron.BOLD),x+4,wy+190,24,Iron.BOLD,Iron.INK);
+        if(view>0)word("view","Back",x+WIDE-wide("Back"),wy+169,42,false,this::up);
         Iron.text("In use, the top one wins",x2+4,wy+190,24,Iron.BOLD,Iron.INK);
-        List<PackFolders.Client> others=clients;
-        float y=open(all,x,top,WIDE,h,(view==0?available.size():view==2?client.inside.size()+client.packs.size():others==null?0:others.size())*STEP);
-        if(view==1&&others!=null)for(int i=0;i<others.size();i++)open(others.get(i),x,y+2+i*STEP);
+        List<PackFolders.Client> others=PackFolders.clients();
+        boolean waiting=PackFolders.waiting();
+        int first=1+sorted.size();
+        float y=open(all,x,top,WIDE,h,(view==0?first+available.size():view==2?client.inside.size()+client.packs.size():others.size())*STEP);
+        if(view==1)for(int i=0;i<others.size();i++)open(others.get(i),x,y+2+i*STEP);
         int folders=view==2?client.inside.size():0;
         for(int i=0;i<folders;i++)open(client.inside.get(i),x,y+2+i*STEP);
         if(view==2)for(int i=0;i<client.packs.size();i++){
@@ -343,22 +414,28 @@ final class PackLibraryScreen extends IronScreen {
                 if(!selected.contains(pack.name)&&!coming.contains(pack.name))Iron.icon("plus",x+WIDE-56,ty+36,28,hot?Iron.LIT:Iron.MUTED);
             }
             hit(key,x,ty,WIDE,TILE,()->take(pack)).shape(18,false);
+            eye(key,x,ty,()->look(pack.file,pack.name,selected.contains(pack.name)?null:()->take(pack)));
+        }
+        if(view==0){
+            row("others","grid","Other clients",waiting?"Looking for them...":others.isEmpty()?"None were found on this PC":names(others),x,y+2,()->show(1,null));
+            for(int i=0;i<sorted.size();i++)open(sorted.get(i),x,y+2+(i+1)*STEP);
         }
         if(view==0)for(int i=0;i<available.size();i++){
             String name=available.get(i),key="add:"+name;
-            float ty=y+2+i*STEP;
+            float ty=y+2+(first+i)*STEP;
             boolean hot=over(x,ty,WIDE,TILE);
             if(seen(ty,TILE)){
                 tile(key,name,x,ty,false,hot);
                 Iron.icon("plus",x+WIDE-56,ty+36,28,hot?Iron.LIT:Iron.MUTED);
             }
             hit(key,x,ty,WIDE,TILE,()->add(name)).shape(18,false);
+            eye(key,x,ty,()->look(new java.io.File(minecraft.getResourcePacks().getDirectory(),name),name,()->add(name)));
         }
         shut(x+WIDE+10);
-        String nothing=view==1?others==null?"Looking for other clients...":others.isEmpty()?"No other client was found on this PC.":""
+        String nothing=view==1?others.isEmpty()&&waiting?"Looking for other clients...":others.isEmpty()?"No other client was found on this PC.":""
             :view==2&&client.packs.isEmpty()&&client.inside.isEmpty()?"No packs for this version of Minecraft in here.":"";
         if(!nothing.isEmpty())Iron.lines(nothing,x+4,top+24,WIDE-40,20,26,Iron.THIN,Iron.SOFT,3);
-        if(view==0&&available.isEmpty())Iron.lines(selected.isEmpty()?"No packs yet. Put them in the pack folder, or get one online.":"All your packs are in use.",x+4,top+24,WIDE-40,20,26,Iron.THIN,Iron.SOFT,3);
+        if(view==0&&available.isEmpty())Iron.lines(selected.isEmpty()?"No packs yet. Put them in the pack folder, or get one online.":"All your packs are in use.",x+4,top+24+first*STEP,WIDE-40,20,26,Iron.THIN,Iron.SOFT,3);
 
         y=open(used,x2,top,WIDE,h,(selected.size()+1)*STEP);
         for(int pass=0;pass<2;pass++)for(int i=0;i<selected.size();i++){
@@ -386,6 +463,7 @@ final class PackLibraryScreen extends IronScreen {
                 @Override public void end(){drag=-1;}
             });
             hit("off:"+name,x2+WIDE-64,ty+28,44,44,()->drop(name)).quiet();
+            if(!carried&&known.containsKey(name))eye(key,x2,ty,()->look(new java.io.File(minecraft.getResourcePacks().getDirectory(),name),name,null));
         }
         float ty=y+2+selected.size()*STEP;
         if(seen(ty,TILE)){

@@ -6,6 +6,7 @@
   "client": [
     "SaturationPacketMixin",
     "SaturationSpentMixin",
+    "PackScreenMixin",
     "SwingLimitMixin",
     "OwnArmMixin",
     "SaturationPackMixin",

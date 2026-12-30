@@ -36,6 +36,7 @@
     "NumericEnchantments",
     "SaturationPacketMixin",
     "SaturationSpentMixin",
+    "PackScreenMixin",
     "SwingLimitMixin",
     "OwnArmMixin",
     "SaturationPackMixin",

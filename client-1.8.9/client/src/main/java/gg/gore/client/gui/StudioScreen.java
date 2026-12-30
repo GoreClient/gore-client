@@ -1316,9 +1316,9 @@ public final class StudioScreen extends IronScreen {
     private void bind(int key){
         StudioInput.Action action=capture;
         String conflict=StudioInput.conflict(minecraft,action,key);
-        if(conflict!=null){say("Already used by "+conflict+".");return;}
         boolean moved=StudioInput.assign(action,key);capture=null;
-        say(!StudioConfig.save()?"Could not save it.":moved?"Party ping was on this button. It has no key now.":"");
+        say(!StudioConfig.save()?"Could not save it.":conflict!=null?"Also used by "+conflict+". Both will happen, and some servers may not allow that."
+            :moved?"Party ping was on this button. It has no key now.":"");
     }
     // ---- a drawn keyboard, with the keys Gore uses filled in
 
@@ -1347,14 +1347,14 @@ public final class StudioScreen extends IronScreen {
         Iron.center("Mouse",x+954,186,y+202,18,Iron.THIN,Iron.CAP);
     }
     private void cap(String name,int code,float x,float y,float w,float h){
-        StudioInput.Action user=null;
-        for(StudioInput.Action a:StudioInput.Action.values())if(a.key!=0&&a.key==code)user=a;
+        StudioInput.Action user=null;String names="";
+        for(StudioInput.Action a:StudioInput.Action.values())if(a.key!=0&&a.key==code){user=a;names+=(names.isEmpty()?"":", ")+a.title;}
         String key="cap"+code;
         boolean on=user!=null,hot=on&&over(x,y,w,h);
         forge.cap(key,x,y,w,h,on||capture!=null&&hot,hot);
         Iron.center(name,x,w,y+h/2,18,on?Iron.BOLD:Iron.THIN,on?forge.words(key,true,false,Iron.CAP):Iron.CAP);
         if(!on)return;
-        if(hot)forge.tip(user.title,x+w/2,y+h+6,wx+8,wx+ww-8);
+        if(hot)forge.tip(names,x+w/2,y+h+6,wx+8,wx+ww-8);
         StudioInput.Action mine=user;
         hit(key,x,y,w,h,()->{capture=mine;say("Press a key or mouse button. Backspace clears, Esc cancels.");}).quiet();
     }

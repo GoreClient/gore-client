@@ -92,7 +92,7 @@ public final class StudioInput {
     }
     /** The ping starts on middle mouse, which many players want for something else. While it is still there it makes room. */
     private static boolean gives(Action a){return a==Action.PING && a.key==a.defaultKey;}
-    /** Call after conflict() allowed the key. True when the ping lost its button to this action. */
+    /** Several things may share a key, see conflict(). True when the ping lost its button to this action. */
     public static boolean assign(Action action,int key){
         boolean moved=key!=0 && action!=Action.PING && Action.PING.key==key;
         if(moved)Action.PING.key=0;
