@@ -1316,9 +1316,9 @@ public final class StudioScreen extends IronScreen {
     private void bind(int key){
         StudioInput.Action action=capture;
         String conflict=StudioInput.conflict(minecraft,action,key);
+        if(conflict!=null){say("Already used by "+conflict+".");return;}
         boolean moved=StudioInput.assign(action,key);capture=null;
-        say(!StudioConfig.save()?"Could not save it.":conflict!=null?"Also used by "+conflict+". Both will happen, and some servers may not allow that."
-            :moved?"Party ping was on this button. It has no key now.":"");
+        say(!StudioConfig.save()?"Could not save it.":moved?"Party ping was on this button. It has no key now.":"");
     }
     // ---- a drawn keyboard, with the keys Gore uses filled in
 

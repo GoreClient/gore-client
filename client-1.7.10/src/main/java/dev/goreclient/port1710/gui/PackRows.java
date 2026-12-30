@@ -71,7 +71,8 @@ public final class PackRows {
         @Override protected boolean canMoveDown(){return false;}
         @Override public boolean mouseClicked(int index,int mouseX,int mouseY,int button,int x,int y){
             if(button!=0)return false;
-            run.run();return true;
+            // On letting go, so that the list can be dragged by its rows too.
+            pressed=run;pressedAt=org.lwjgl.input.Mouse.getY();return false;
         }
     }
 
@@ -162,9 +163,21 @@ public final class PackRows {
         }
         return false;
     }
+    private Runnable pressed;
+    private int pressedAt;
+    /** Minecraft stops the lists from being dragged after a click on a pack and never allows it again. */
+    private void drag(){
+        if(pressed!=null&&Math.abs(org.lwjgl.input.Mouse.getY()-pressedAt)>8)pressed=null;
+        if(org.lwjgl.input.Mouse.isButtonDown(0))return;
+        Runnable run=pressed;
+        pressed=null;
+        if(run!=null)run.run();
+        left.setScrolling(true);right.setScrolling(true);
+    }
     /** Before every picture. */
     public void update(){
         if(shown==null)return;
+        drag();
         boolean stray=gather();
         for(String name;(name=came.poll())!=null;){
             coming.remove(name);

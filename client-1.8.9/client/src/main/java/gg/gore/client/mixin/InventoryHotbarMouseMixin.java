@@ -28,11 +28,11 @@ abstract class InventoryHotbarMouseMixin extends Screen {
                 || menu == null || minecraft.player.menu != menu) return false;
         GameOptions options = minecraft.options;
         int code = button - 100;
-        if (options.touchscreen || code == options.pickItemKey.getKeyCode()
-                || code == options.attackKey.getKeyCode() || code == options.useKey.getKeyCode()
-                || code == options.inventoryKey.getKeyCode() || code == options.dropKey.getKeyCode()) return false;
+        if (options.touchscreen || gg.gore.client.studio.SecondKeys.matches(options.pickItemKey, code)
+                || gg.gore.client.studio.SecondKeys.matches(options.attackKey, code) || gg.gore.client.studio.SecondKeys.matches(options.useKey, code)
+                || gg.gore.client.studio.SecondKeys.matches(options.inventoryKey, code) || gg.gore.client.studio.SecondKeys.matches(options.dropKey, code)) return false;
         for (KeyBinding bind : options.hotbarKeyBindings) {
-            if (bind.getKeyCode() == code) return true;
+            if (gg.gore.client.studio.SecondKeys.matches(bind, code)) return true;
         }
         return false;
     }

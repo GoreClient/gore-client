@@ -77,22 +77,24 @@ public final class StudioInput {
     public static boolean rawSupported=true;
 
     public static void load(){
+        SecondKeys.load();
         for(Action a:actions)a.key=StudioConfig.readInt("keys."+a.name(),a.defaultKey,-100,255);
     }
     public static void save(Properties values){
         for(Action a:actions)values.setProperty("keys."+a.name(),Integer.toString(a.key));
+        SecondKeys.save(values);
     }
     public static String conflict(Minecraft game,Action action,int key){
         if(key==0)return null;
         for(Action a:actions)if(a!=action && a.key==key && !gives(a))return a.title;
-        for(KeyBinding b:game.options.keyBindings)if(b.getKeyCode()==key
+        for(KeyBinding b:game.options.keyBindings)if(SecondKeys.matches(b,key)
                 // Pick block shares its button with any Gore key, and both happen. Only a ping in a party replaces it, see Pings.takesPick.
                 && b!=game.options.pickItemKey)return game.options==null?"Minecraft":net.minecraft.client.resource.language.I18n.translate(b.getName());
         return null;
     }
     /** The ping starts on middle mouse, which many players want for something else. While it is still there it makes room. */
     private static boolean gives(Action a){return a==Action.PING && a.key==a.defaultKey;}
-    /** Several things may share a key, see conflict(). True when the ping lost its button to this action. */
+    /** Call after conflict() allowed the key. True when the ping lost its button to this action. */
     public static boolean assign(Action action,int key){
         boolean moved=key!=0 && action!=Action.PING && Action.PING.key==key;
         if(moved)Action.PING.key=0;
@@ -131,6 +133,8 @@ public final class StudioInput {
             if (code > 0 && code < Keyboard.KEYBOARD_SIZE) {
                 KeyBinding.set(code, Keyboard.isKeyDown(code));
             }
+            int second = SecondKeys.of(binding);
+            if (second > 0 && second < Keyboard.KEYBOARD_SIZE && Keyboard.isKeyDown(second)) KeyBinding.set(second, true);
         }
     }
 
@@ -149,7 +153,7 @@ public final class StudioInput {
         boolean play=game.world!=null && game.player!=null && game.focused && game.screen==null && org.lwjgl.opengl.Display.isActive();
         if(!Mod.TIME.enabled||game.world==null)skyOffset=0;
         boolean zoomEdge=false;
-        sprint=Latch.SPRINT.frame(Mod.SPRINT.enabled,play,down(game.options.sprintKey.getKeyCode()));
+        sprint=Latch.SPRINT.frame(Mod.SPRINT.enabled,play,(down(game.options.sprintKey.getKeyCode())||down(SecondKeys.of(game.options.sprintKey))));
         for(Action a:actions){
             boolean enabled=a==Action.STUDIO || (a==Action.EARLIER||a==Action.LATER)&&Mod.TIME.enabled || a==Action.WAYPOINT&&Mod.WAYPOINTS.enabled
                 || (a==Action.ZOOM||a==Action.SECOND_ZOOM)&&Mod.ZOOM.enabled || a==Action.LOOK&&Mod.FREELOOK.enabled

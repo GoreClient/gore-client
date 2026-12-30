@@ -80,7 +80,8 @@ abstract class IronScreen extends Screen {
     String focus;
     Scroll area;
     private final List<Hit> hits=new ArrayList<>();
-    private Scroll list;
+    private Scroll list,pull;
+    private float pullY;
     private boolean valid,down,covered,exact;
     private long opened=Long.MIN_VALUE;
     private int eventX,eventY;
@@ -112,7 +113,7 @@ abstract class IronScreen extends Screen {
     /** Lets go of everything, and keeps what was changed. */
     void release(){
         Drag was=drag;
-        drag=null;dragKey=null;pressed=null;down=false;
+        drag=null;dragKey=null;pressed=null;pull=null;down=false;
         if(was!=null)was.end();
     }
     /** What is on screen is about to change: nothing can be clicked until it is drawn. */
@@ -161,6 +162,13 @@ abstract class IronScreen extends Screen {
         now=System.nanoTime();
         size();
         float mx=Mouse.isCreated()?(Mouse.getX()+.5f)/u:-1e6f,my=Mouse.isCreated()?(pixelsY-1-Mouse.getY()+.5f)/u:-1e6f;
+        if(pull!=null&&down&&drag==null&&Mouse.isButtonDown(0)&&Math.abs(my-pullY)>8){
+            // Not a click any more: the list moves with the mouse.
+            Scroll s=pull;
+            float from=my,pos=s.pos;
+            pull=null;pressed=null;
+            take("pull",(a,b)->s.set(Math.max(0,Math.min(s.limit,pos+from-b))));
+        }
         if(drag!=null&&down&&valid&&Mouse.isButtonDown(0))drag.to(mx,my);
         if(opened==Long.MIN_VALUE)opened=now-painted<250_000_000L?now-1_000_000_000L:now;
         painted=now;
@@ -238,6 +246,7 @@ abstract class IronScreen extends Screen {
         down=true;focus=null;
         forge.tap(x,y);
         type(hit==null?null:hit.input);
+        if(hit==null||hit.drag==null&&hit.input==null)for(Scroll one:lists)if(one.limit>0&&in(x,y,one.x,one.y,one.w,one.h)){pull=one;pullY=y;}
         if(hit==null)return;
         if(hit.input!=null){StudioTextInput line=hit.input;line.press(x);take(hit.key,(a,b)->line.drag(a));}
         else if(hit.drag!=null){take(hit.key,hit.drag);hit.drag.to(x,y);}

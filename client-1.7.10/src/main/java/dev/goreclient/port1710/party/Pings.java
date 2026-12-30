@@ -43,7 +43,7 @@ public final class Pings {
     /** Middle mouse is also pick block. A press is one or the other: a ping while in a party on a server, else pick block. */
     public static boolean takesPick(Minecraft game) {
         return Mod.PING.enabled && Party.inParty() && Party.realm(game) != null
-            && dev.goreclient.port1710.studio.StudioInput.Action.PING.key == game.options.pickItemKey.getKeyCode();
+            && dev.goreclient.port1710.studio.SecondKeys.matches(game.options.pickItemKey, dev.goreclient.port1710.studio.StudioInput.Action.PING.key);
     }
     public static boolean wheel(int delta) {
         if (!held || delta == 0) return false;
