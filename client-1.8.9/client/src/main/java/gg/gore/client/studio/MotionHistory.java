@@ -48,6 +48,9 @@ final class MotionHistory {
         return true;
     }
 
+    /** The next {@link #resetSize} starts over, whatever the size. */
+    void idleSize() { width = height = 0; }
+
     void dropBack(Object currentGeneration, IntConsumer delete) {
         if (!owns(currentGeneration) || back == 0) return;
         int discard = back;

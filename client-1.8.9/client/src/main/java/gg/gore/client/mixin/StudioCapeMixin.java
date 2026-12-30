@@ -98,6 +98,8 @@ abstract class StudioCapeMixin {
         Identifier chosen=GoreCosmetics.localTexture(entity);
         if (chosen==null && entity!=game.player && entity.world==game.world)
             chosen=GoreCloudCosmetics.cape(game,entity.getUuid());
+        // Like OptiFine, before the cape of the account.
+        if (chosen==null) chosen=gg.gore.client.studio.OptifineCapes.of(entity.getUuid(),entity.getName());
         // Native includes a provider override when it supplies the ordinary texture getter.
         if (chosen==null) chosen=entity.getCapeTextureLocation();
         if (chosen!=null) {

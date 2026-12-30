@@ -33,7 +33,7 @@ final class PackLibraryScreen extends IronScreen {
     private final Scroll all=new Scroll(),used=new Scroll();
     private List<String> live=new ArrayList<>();
     private int slot=1,drag=-1;
-    /** The left side: 0 Gore's packs, 1 the other clients, 2 the packs of {@link #client}. */
+    /** The left side: 0 Gore's packs, 1 the other clients, 2 the folders and packs of {@link #client}. */
     private int view;
     private PackFolders.Client client;
     /** Null while they are looked for. */
@@ -89,6 +89,21 @@ final class PackLibraryScreen extends IronScreen {
     private void show(int next,PackFolders.Client which){
         view=next;client=which;all.set(0);
         if(next==1&&clients==null)look();
+    }
+    private void up(){show(view==2&&client.parent!=null?2:view-1,view==2?client.parent:null);}
+    private static String holds(PackFolders.Client one){
+        int n=one.all(),folders=one.inside.size();
+        String packs=n==0&&one.allNewer()>0?"Only packs for newer versions":n==1?"1 pack":n+" packs";
+        return folders==0?packs:packs+", "+(folders==1?"1 folder":folders+" folders");
+    }
+    private void open(PackFolders.Client one,float x,float ty){
+        String key="client:"+one.name;
+        boolean hot=over(x,ty,WIDE,TILE);
+        if(seen(ty,TILE)){
+            tile(key,null,one.parent==null?"grid":"folder",one.parent==null?one.name:shown(one.name),holds(one),x,ty,false,hot);
+            Iron.icon("back",x+WIDE-52,ty+39,22,hot?Iron.LIT:Iron.MUTED,180);
+        }
+        hit(key,x,ty,WIDE,TILE,()->show(2,one)).shape(18,false);
     }
     private void look(){
         clients=null;
@@ -183,7 +198,7 @@ final class PackLibraryScreen extends IronScreen {
             else minecraft.openScreen(parent);
         });
     }
-    @Override void back(){if(view>0)show(view-1,null);else leave(()->minecraft.openScreen(parent));}
+    @Override void back(){if(view>0)up();else leave(()->minecraft.openScreen(parent));}
     @Override void release(){drag=-1;super.release();}
     /** Puts the pack that is being dragged at another place. */
     private void carry(int to){
@@ -221,8 +236,8 @@ final class PackLibraryScreen extends IronScreen {
         arrived();
         // Two pictures a frame at most, only of packs that can be seen.
         int budget=2;
-        if(view==2)for(int i=Math.max(0,(int)(all.pos/STEP));i<client.packs.size()&&i*STEP<all.pos+Math.max(all.h,600)&&budget>0;i++){
-            PackFolders.Pack pack=client.packs.get(i);
+        if(view==2)for(int n=client.inside.size(),i=Math.max(n,(int)(all.pos/STEP));i-n<client.packs.size()&&i*STEP<all.pos+Math.max(all.h,600)&&budget>0;i++){
+            PackFolders.Pack pack=client.packs.get(i-n);
             if(theirs.containsKey(pack))continue;
             budget--;
             theirs.put(pack,pack.picture==null?0:Iron.picture(64,64,pack.picture));
@@ -281,27 +296,18 @@ final class PackLibraryScreen extends IronScreen {
 
         float top=wy+216,h=wy+wh-26-66-top;
         String left=view==0?"Other clients":"Back";
-        Iron.text(view==0?"Your packs":view==1?"Other clients":client.name,x+4,wy+190,24,Iron.BOLD,Iron.INK);
-        word("view",left,x+WIDE-wide(left),wy+169,42,false,()->show(view==0?1:view-1,null));
+        Iron.text(view==0?"Your packs":view==1?"Other clients":client.parent==null?client.name:Iron.fit(shown(client.name),WIDE-160,24,Iron.BOLD),x+4,wy+190,24,Iron.BOLD,Iron.INK);
+        word("view",left,x+WIDE-wide(left),wy+169,42,false,()->{if(view==0)show(1,null);else up();});
         Iron.text("In use, the top one wins",x2+4,wy+190,24,Iron.BOLD,Iron.INK);
         List<PackFolders.Client> others=clients;
-        float y=open(all,x,top,WIDE,h,(view==0?available.size():view==2?client.packs.size():others==null?0:others.size())*STEP);
-        if(view==1&&others!=null)for(int i=0;i<others.size();i++){
-            PackFolders.Client one=others.get(i);
-            String key="client:"+one.name;
-            float ty=y+2+i*STEP;
-            boolean hot=over(x,ty,WIDE,TILE);
-            int n=one.packs.size();
-            if(seen(ty,TILE)){
-                tile(key,null,"grid",one.name,n==0&&one.newer>0?"Only packs for newer versions":n==1?"1 pack":n+" packs",x,ty,false,hot);
-                Iron.icon("back",x+WIDE-52,ty+39,22,hot?Iron.LIT:Iron.MUTED,180);
-            }
-            hit(key,x,ty,WIDE,TILE,()->show(2,one)).shape(18,false);
-        }
+        float y=open(all,x,top,WIDE,h,(view==0?available.size():view==2?client.inside.size()+client.packs.size():others==null?0:others.size())*STEP);
+        if(view==1&&others!=null)for(int i=0;i<others.size();i++)open(others.get(i),x,y+2+i*STEP);
+        int folders=view==2?client.inside.size():0;
+        for(int i=0;i<folders;i++)open(client.inside.get(i),x,y+2+i*STEP);
         if(view==2)for(int i=0;i<client.packs.size();i++){
             PackFolders.Pack pack=client.packs.get(i);
             String key="take:"+pack.name;
-            float ty=y+2+i*STEP;
+            float ty=y+2+(folders+i)*STEP;
             boolean hot=over(x,ty,WIDE,TILE),have=known.containsKey(pack.name);
             if(seen(ty,TILE)){
                 tile(key,theirs.get(pack),"grid",shown(pack.name),coming.contains(pack.name)?"Copying...":selected.contains(pack.name)?"In use":have?"In your packs already":pack.help,x,ty,false,hot);
@@ -321,7 +327,7 @@ final class PackLibraryScreen extends IronScreen {
         }
         shut(x+WIDE+10);
         String nothing=view==1?others==null?"Looking for other clients...":others.isEmpty()?"No other client was found on this PC.":""
-            :view==2&&client.packs.isEmpty()?"No packs for this version of Minecraft in here.":"";
+            :view==2&&client.packs.isEmpty()&&client.inside.isEmpty()?"No packs for this version of Minecraft in here.":"";
         if(!nothing.isEmpty())Iron.lines(nothing,x+4,top+24,WIDE-40,20,26,Iron.THIN,Iron.SOFT,3);
         if(view==0&&available.isEmpty())Iron.lines(selected.isEmpty()?"No packs yet. Put them in the pack folder.":"All your packs are in use.",x+4,top+24,WIDE-40,20,26,Iron.THIN,Iron.SOFT,3);
 

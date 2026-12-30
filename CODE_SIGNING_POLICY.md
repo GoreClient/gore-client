@@ -30,6 +30,7 @@ Gore Client connects to:
 - **Our party service** (party.goreclient.com), if the party mod is on and you use parties or allow invites. It gets your account ID and name. In a party it also passes your party chat, pings and position to the members.
 - **Our live cape list** (also party.goreclient.com) while you are on a server. It gets your account ID, your cape and a scrambled code for the server, so that Gore players there see each other's capes at once. It is not stored.
 - **Support info** (also party.goreclient.com), once each time you start the game. It gets your Minecraft name and ID, game version, mods, video settings, PC specs (graphics card, processor, memory, Windows, screen) and your last crash report if there is one. Only Gore staff can see it. Your IP address is not saved, and it is deleted 30 days after you last played. The game tells you before it sends anything. You can turn it off in Right Shift, Controls, which also deletes it.
+- **OptiFine's cape server** (s.optifine.net). It gets the names of the players you see, and your own, to load their OptiFine capes. The connection is not encrypted, because their server does not offer it. You can turn this off with the OptiFine capes mod.
 - **Discord** on your own PC, to show your status. You can turn this off.
 - The Minecraft servers you join.
 

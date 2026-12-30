@@ -36,6 +36,8 @@
     "NumericEnchantments",
     "SaturationPacketMixin",
     "SaturationSpentMixin",
+    "SwingLimitMixin",
+    "OwnArmMixin",
     "SaturationPackMixin",
     "PotionLight",
     "OverlayChoices",

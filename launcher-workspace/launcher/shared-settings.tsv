@@ -17,6 +17,7 @@ M TAB false false
 M BLUR false false
 M WAYPOINTS false false
 M ANIMATIONS false false
+M OPTIFINE_CAPES true true
 M CAPE_MOTION false false
 M NAMETAGS true true
 M BLOCK_HIGHLIGHT false false

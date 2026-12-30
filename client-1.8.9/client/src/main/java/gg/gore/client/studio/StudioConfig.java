@@ -71,7 +71,7 @@ public final class StudioConfig {
             field("Group window",1,60,5,1),field("History lines",100,2000,100,50),field("Chat search",0,1,1,1),field("Infinite Chat",0,1,0,1)),
         BOARD("Scoreboard", "Interface", "Move, scale and recolor the sidebar.", field("Scale", 50, 150, 100, 5), field("Offset X", -150, 150, 0, 5), field("Offset Y", -150, 150, 0, 5), field("Panel opacity", 0, 100, 32, 5), field("Hide scores", 0, 1, 0, 1), color("Tint", 5), field("Show title", 0, 1, 1, 1), field("Text shadow", 0, 1, 0, 1), color("Base text", 0xffffffff)),
         TAB("Player list", "Interface", "Style the player list shown on Tab.", field("Scale", 50, 120, 100, 5), field("Panel opacity", 0, 100, 45, 5), color("Tint", 5), field("Numeric ping", 0, 1, 0, 1), field("Show ping", 0, 1, 1, 1), field("Show player heads", 0, 1, 1, 1), field("Show header", 0, 1, 1, 1), field("Show footer", 0, 1, 1, 1), field("Text shadow", 0, 1, 1, 1), color("Base text", 0xffffffff)),
-        BLUR("Motion blur", "Visual", "Blend recent frames with a time-based trail.", field("Trail", 5, 180, 40, 5), field("Type", 0, 2, 0, 1)),
+        BLUR("Motion blur", "Visual", "Smooth out fast movement. Trail leaves a soft trail of the last frames, Camera blurs the world when you turn.", field("Strength", 5, 180, 40, 5), field("Type", 0, 2, 0, 1)),
         WAYPOINTS("Waypoints", "World", "Save local coordinates for this world or server.", color("Color", 1)),
         ANIMATIONS("1.7 Animations", "Visual", "Bring back 1.7 item poses, swings, blocking and sneaking. Based on OverflowAnimations.",
             field("Block-hitting", 0, 1, 1, 1), field("Swing while using", 0, 1, 1, 1),
@@ -82,6 +82,7 @@ public final class StudioConfig {
             field("Old item positions", 0, 1, 1, 1), field("Old third-person poses", 0, 1, 1, 1),
             field("Red armor when hurt", 0, 1, 1, 1), field("Old item switching", 0, 1, 1, 1),
             field("Swing at air while using", 0, 1, 0, 1), field("Use items while mining", 0, 1, 0, 1)),
+        OPTIFINE_CAPES("OptiFine capes","Visual","See the OptiFine capes of other players, and your own. They come from OptiFine's server by player name."),
         CAPE_MOTION("Cape motion","Visual","Change how capes move on your screen.",
             field("Base tilt",0,45,6,1),field("Movement",0,175,100,5),
             field("Side sway",0,175,100,5),field("Wind",0,100,0,5),
@@ -269,7 +270,7 @@ public final class StudioConfig {
         return layouts[profile.ordinal()][widget.ordinal()];
     }
 
-    private static boolean defaultMod(Mod mod){return mod==Mod.HIT_DELAY_FIX||mod==Mod.MODERN_KEYBINDS||mod==Mod.VIGNETTE||mod==Mod.RAW||mod==Mod.CHUNK_FADE||mod==Mod.CENTERED_INVENTORY||mod==Mod.NAMETAGS;}
+    private static boolean defaultMod(Mod mod){return mod==Mod.HIT_DELAY_FIX||mod==Mod.MODERN_KEYBINDS||mod==Mod.VIGNETTE||mod==Mod.RAW||mod==Mod.CHUNK_FADE||mod==Mod.CENTERED_INVENTORY||mod==Mod.NAMETAGS||mod==Mod.OPTIFINE_CAPES;}
 
     static Properties normalizeStudioFile(Properties in,boolean legacyChunkFade){
         if(in.containsKey(Mod.CHUNK_FADE.name()))return normalize(in);

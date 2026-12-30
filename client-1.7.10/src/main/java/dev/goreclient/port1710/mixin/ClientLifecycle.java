@@ -79,6 +79,7 @@ abstract class ClientLifecycle {
             if (notice != null) game.openScreen(notice);
         }
         dev.goreclient.port1710.studio.Saturation.tick(game);
+        dev.goreclient.port1710.studio.OptifineCapes.tick(game);
         dev.goreclient.port1710.performance.ClearGlass.tick(game);
     }
     @Inject(method="doPick()V",at=@At("HEAD"),cancellable=true,require=1,allow=1)

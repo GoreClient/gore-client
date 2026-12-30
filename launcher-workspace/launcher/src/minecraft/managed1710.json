@@ -465,8 +465,8 @@
   ],
   "managed_mod": {
     "key": "client/gore-client-1710.jar",
-    "sha256": "bf5c5df2f94f0f81ed8d206771dd054f2924e52f62dcf982e4af8a4f0a84716b",
-    "bytes": 5650359,
+    "sha256": "0f4668319e47980a4ad67bea27f6144397e2ecd36343196d9d23583951713c98",
+    "bytes": 5680489,
     "id": "gore_client_1710",
     "source": "existing exact remapped project artifact; root managed payload only; no external mod download"
   },

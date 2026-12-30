@@ -227,6 +227,7 @@ abstract class MinecraftMixin {
         }
         gg.gore.client.studio.BarrierOutlines.tick((Minecraft)(Object)this);
         gg.gore.client.studio.Saturation.tick((Minecraft)(Object)this);
+        gg.gore.client.studio.OptifineCapes.tick((Minecraft)(Object)this);
         gg.gore.client.performance.ClearGlass.tick((Minecraft)(Object)this);
     }
 

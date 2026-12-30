@@ -74,7 +74,7 @@ public final class StudioConfig {
             field("Group window",1,60,5,1),field("History lines",100,2000,100,50),field("Chat search",0,1,1,1),field("Infinite Chat",0,1,0,1)),
         BOARD("Scoreboard", "Interface", "Move, scale and recolor the sidebar.", field("Scale", 50, 150, 100, 5), field("Offset X", -150, 150, 0, 5), field("Offset Y", -150, 150, 0, 5), field("Panel opacity", 0, 100, 32, 5), field("Hide scores", 0, 1, 0, 1), color("Tint", 5), field("Show title", 0, 1, 1, 1), field("Text shadow", 0, 1, 0, 1), color("Base text", 0xffffffff)),
         TAB("Player list", "Interface", "Style the player list shown on Tab.", field("Scale", 50, 120, 100, 5), field("Panel opacity", 0, 100, 45, 5), color("Tint", 5), field("Numeric ping", 0, 1, 0, 1), field("Show ping", 0, 1, 1, 1), field("Show player heads", 0, 1, 1, 1), field("Show header", 0, 1, 1, 1), field("Show footer", 0, 1, 1, 1), field("Text shadow", 0, 1, 1, 1), color("Base text", 0xffffffff)),
-        BLUR("Motion blur", "Visual", "Blend recent frames with a time-based trail.", field("Trail", 5, 180, 40, 5), field("Type", 0, 2, 0, 1)),
+        BLUR("Motion blur", "Visual", "Smooth out fast movement. Trail leaves a soft trail of the last frames, Camera blurs the world when you turn.", field("Strength", 5, 180, 40, 5), field("Type", 0, 2, 0, 1)),
         WAYPOINTS("Waypoints", "World", "Save local coordinates for this world or server.", color("Color", 1)),
         ANIMATIONS("Animations", "Visual", "This game already has the 1.7 poses. Tune how much the hand and camera move.",
             // The first six and 10 to 13 restore 1.7 poses on 1.8.9. This game draws them itself, so they stay reserved.
@@ -107,6 +107,7 @@ public final class StudioConfig {
             field("Fire height",0,100,100,5),field("Fire opacity",0,100,100,5)),
         SCROLL("Hotbar scrolling","Controls","Change how the mouse wheel moves between slots.",
             field("Reverse scrolling",0,1,0,1),field("Stop at ends",0,1,1,1)),
+        OPTIFINE_CAPES("OptiFine capes","Visual","See the OptiFine capes of other players, and your own. They come from OptiFine's server by player name."),
         CAPE_MOTION("Cape motion","Visual","Change how capes move on your screen.",
             field("Base tilt",0,45,6,1),field("Movement",0,175,100,5),
             field("Side sway",0,175,100,5),field("Wind",0,100,0,5),
@@ -436,7 +437,7 @@ public final class StudioConfig {
 
     /** Only advertise controls with a real 1.7.10 path. Keep other IDs reserved. */
     public static boolean defaultEnabled(Mod m,String saved) {
-        return saved==null ? m==Mod.ENHANCED_AO||m==Mod.MODERN_KEYBINDS||m==Mod.VIGNETTE||m==Mod.HIT_DELAY_FIX||m==Mod.CHUNK_FADE||m==Mod.CENTERED_INVENTORY||m==Mod.NAMETAGS : Boolean.parseBoolean(saved);
+        return saved==null ? m==Mod.ENHANCED_AO||m==Mod.MODERN_KEYBINDS||m==Mod.VIGNETTE||m==Mod.HIT_DELAY_FIX||m==Mod.CHUNK_FADE||m==Mod.CENTERED_INVENTORY||m==Mod.NAMETAGS||m==Mod.OPTIFINE_CAPES : Boolean.parseBoolean(saved);
     }
     /** Animations this game already draws. They keep 1.8.9's order in the file. */
     public static boolean reserved(Field field){
@@ -463,7 +464,7 @@ public final class StudioConfig {
             case ENHANCED_AO:
             case HIT_DELAY_FIX: case CHUNK_FADE: case ANIMATIONS:
             case MODERN_KEYBINDS: case VIGNETTE:
-            case PARTY: case PING: case TEAM_TAGGER: case CENTERED_INVENTORY: case TNT_TIMER: case HUNGER_SATURATION: case CLEAR_GLASS:
+            case PARTY: case PING: case TEAM_TAGGER: case CENTERED_INVENTORY: case TNT_TIMER: case HUNGER_SATURATION: case CLEAR_GLASS: case OPTIFINE_CAPES:
             case CROSSHAIR: case BLUR: case WAYPOINTS: case VANILLA_HUD: return true;
             default: return false;
         }

@@ -402,6 +402,7 @@ public final class StudioScreen extends IronScreen {
         if(entry==Widget.SATURATION)return aliasPrefix(needle,"hunger","food","cheatbreaker","number");
         if(entry==Mod.HUNGER_SATURATION)return aliasPrefix(needle,"saturation","food","appleskin","hunger bar");
         if(entry==Mod.CLEAR_GLASS)return aliasPrefix(needle,"glass","invisible glass","transparent glass","clearglass");
+        if(entry==Mod.OPTIFINE_CAPES)return aliasPrefix(needle,"optifine","of cape","capes");
         if(entry==Mod.TNT_TIMER)return aliasPrefix(needle,"fuse","countdown","explosion","timer","bomb");
         if(entry==Mod.TEAM_TAGGER)return aliasPrefix(needle,"teammates","team view","teamview","tag");
         if(entry==Mod.BLUR)return aliasPrefix(needle,"blur","motionblur");
@@ -764,7 +765,7 @@ public final class StudioScreen extends IronScreen {
             return;
         }
         if(mod==Mod.TIME&&f==mod.fields[1]){list.add(pick(key,"Clock mode",new String[]{"Fixed","Cycle","Local"},f));return;}
-        if(mod==Mod.BLUR&&f.title.equals("Type")){list.add(pick(key,"Type",new String[]{"Classic","Camera-aware","Frame pair"},f));return;}
+        if(mod==Mod.BLUR&&f.title.equals("Type")){list.add(pick(key,"Type",new String[]{"Trail","Camera","Both"},f));return;}
         list.add(slider(key,f.title,help,f.low,f.high,f.step,f.value,shown(mod,f),v->f.value=v));
     }
     private Row pick(String key,String title,String[] names,StudioConfig.Field f){
@@ -775,7 +776,7 @@ public final class StudioScreen extends IronScreen {
         if(t.equals("Line width")||t.equals("Gore logo size")||t.equals("Tag height")||t.endsWith("padding")||t.equals("Corner radius")
             ||t.equals("Outer width")||t.equals("Outline width")||mod==Mod.VANILLA_HUD&&t.startsWith("Offset"))unit=" px";
         else if(t.equals("Message lifetime")||mod==Mod.CHAT&&f==mod.fields[7])unit=" s";
-        else if(t.equals("Trail")||t.equals("Zoom in")||t.equals("Zoom out")||t.equals("Fade duration"))unit=" ms";
+        else if(t.equals("Zoom in")||t.equals("Zoom out")||t.equals("Fade duration"))unit=" ms";
         else if(t.equals("Zoom level")||t.equals("Second level")||t.equals("Wheel step"))unit="x";
         else if(t.equals("Base tilt")||t.equals("Hue rotation")||t.equals("Roll"))unit="°";
         else if(t.equals("Adjust fuse"))unit=" ticks";
@@ -785,6 +786,7 @@ public final class StudioScreen extends IronScreen {
         else if(t.equals("Pulse speed"))unit=" ×";
         else if(t.equals("Base FOV")||t.startsWith("Offset")||t.equals("Intensity")||mod==Mod.CHAT&&f==mod.fields[8]
             ||mod==Mod.TIME&&f!=mod.fields[3]||mod==Mod.CROSSHAIR&&!t.equals("Opacity")&&!t.equals("Outline opacity"))unit="";
+        if(mod==Mod.BLUR)return Math.round(f.value/1.8f)+"%";
         return f.value==0&&t.equals("Wheel step")?"Off":f.value+unit;
     }
 

@@ -616,7 +616,8 @@ public final class PlayerCrowd {
     /** Whether renderMore would draw a cape (see LocalWardrobe). */
     private static boolean cape(Minecraft game, RemoteClientPlayerEntity p) {
         if (!GoreCloudCosmetics.viewing() || Mod.CAPE_MOTION.enabled && Mod.CAPE_MOTION.get(6) == 0) return false;
-        return p.hasCape() || GoreCosmetics.localTexture(p) != null || GoreCloudCosmetics.cape(game, p) != null;
+        return p.hasCape() || GoreCosmetics.localTexture(p) != null || GoreCloudCosmetics.cape(game, p) != null
+            || dev.goreclient.port1710.studio.OptifineCapes.of(p.getUuid(), p.getName()) != null;
     }
 
     /** Before the first entity. */

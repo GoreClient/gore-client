@@ -1,6 +1,5 @@
 package gg.gore.client.studio;
 
-import java.nio.ByteBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import java.lang.invoke.MethodHandle;
@@ -11,18 +10,23 @@ import java.util.function.Supplier;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GLContext;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
 
 /** OpenGL screen-space motion blur. History never includes the HUD. */
 public final class MotionTrail {
-    private static final int CLASSIC = 0, CAMERA_AWARE = 1, FRAME_PAIR = 2;
+    private static final int TRAIL = 0, CAMERA = 1; // 2 is both
     private static final MotionHistory HISTORY = new MotionHistory();
     private static final IntConsumer DELETE = GL11::glDeleteTextures;
     private static final Supplier<Object> CONTEXT_TOKEN = contextToken();
     private static final WorldColor COLOR = new WorldColor();
+    private static final BlurPass BLEND = new BlurPass(BlurPass.TRAIL, "now", "old", "keep"), TURN = new BlurPass(BlurPass.CAMERA, "now", "lens", "turn");
+    private static final CameraTurn CAMERA_TURN = new CameraTurn();
+    private static final float[] ANGLES = new float[2];
+    private static final java.nio.IntBuffer VIEW = org.lwjgl.BufferUtils.createIntBuffer(16);
+    private static final java.nio.FloatBuffer LENS = org.lwjgl.BufferUtils.createFloatBuffer(16);
+    private static Object turnWorld, turnCamera;
     private static int mode, perspective;
     private static long previous;
     private static boolean zoom, freelook;
@@ -32,7 +36,7 @@ public final class MotionTrail {
     // Called at the actual GameRenderer entry, including the title/menu path
     // when the world-only callback below never runs.
     public static void onRenderBegin(Minecraft game) {
-        if (game.world == null) suspend();
+        if (game.world == null) { suspend(); stopTurn(); }
     }
     /** Borrow the same native generation token used by blur. A menu callback
      * must verify a current Display; the terrain pass already has one. */
@@ -45,7 +49,7 @@ public final class MotionTrail {
     }
 
     private static void suspend() {
-        if (!HISTORY.onOwner() || previous == 0 && !HISTORY.hasTextures() && !COLOR.active()) return;
+        if (!HISTORY.onOwner() || previous == 0 && !HISTORY.hasTextures() && !COLOR.active() && !BLEND.active()) return;
         previous = 0;
         Object current = null;
         if (Display.isCreated()) {
@@ -54,6 +58,7 @@ public final class MotionTrail {
         }
         HISTORY.idle(current, DELETE);
         COLOR.release(current);
+        BLEND.release(current);
     }
 
     /** Whether motion blur or world colour will read this frame before the HUD. */
@@ -61,7 +66,7 @@ public final class MotionTrail {
 
     public static void apply(Minecraft game) {
         // Colours stay with an inventory, the chat or a menu open, or they would jump. Blur has nothing to do there.
-        boolean blur = StudioConfig.Mod.BLUR.enabled && game.screen == null;
+        boolean blur = StudioConfig.Mod.BLUR.enabled && StudioConfig.Mod.BLUR.get(1) != CAMERA && game.screen == null;
         boolean color = WorldColor.enabled();
         if ((!blur && !color) || game.options.anaglyph || game.world == null) {
             suspend();
@@ -79,7 +84,7 @@ public final class MotionTrail {
             if (HISTORY.onOwner()) previous = 0;
             return;
         }
-        int type = blur ? StudioConfig.Mod.BLUR.get(1) : -1;
+        int type = blur ? TRAIL : -1;
         // Through StudioInput's render scope these values follow the rendered freelook camera,
         // never the local player's separately retained movement/interaction direction.
         float cameraYaw = StudioInput.cameraYaw(camera, camera.yaw);
@@ -103,49 +108,55 @@ public final class MotionTrail {
             | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TRANSFORM_BIT | GL11.GL_CURRENT_BIT);
         try {
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
-            if (HISTORY.resetSize(game.width, game.height, generation, DELETE)) {
-                HISTORY.front = newTexture();
-                previous = 0;
-                if (HISTORY.front == 0) return;
-                valid = false;
-            }
-            if (type == FRAME_PAIR) {
-                if (HISTORY.back == 0) {
-                    HISTORY.back = newTexture();
-                    previous = 0;
-                    if (HISTORY.back == 0) return;
+            if (blur) {
+                if (HISTORY.back == 0) HISTORY.idleSize();
+                if (HISTORY.resetSize(game.width, game.height, generation, DELETE)) {
+                    HISTORY.front = GL11.glGenTextures();
+                    HISTORY.back = GL11.glGenTextures();
+                    if (HISTORY.front == 0 || HISTORY.back == 0) { previous = 0; return; }
+                    BlurPass.picture(HISTORY.front, GL30.GL_RGBA16F, GL11.GL_FLOAT, GL11.GL_NEAREST, game.width, game.height);
+                    BlurPass.picture(HISTORY.back, GL30.GL_RGBA16F, GL11.GL_FLOAT, GL11.GL_NEAREST, game.width, game.height);
                     valid = false;
                 }
-                // Capture raw color, before drawing any previous frame. Never feed a blend back.
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, HISTORY.back);
-                copyFrame();
-                if (valid) drawHistory(weight(type, dt, distance, yawChange + pitchChange));
+                if (!BLEND.begin(generation, 0, 0, game.width, game.height)) { previous = 0; return; }
+                int before = BLEND.into(HISTORY.back);
+                if (before < 0) { previous = 0; return; }
+                try {
+                    GL20.glUniform1i(BLEND.at[0], 0);
+                    GL20.glUniform1i(BLEND.at[1], 1);
+                    GL20.glUniform1f(BLEND.at[2], valid ? (float) Math.exp(-dt / StudioConfig.Mod.BLUR.get(0)) : 0);
+                    BlurPass.second(HISTORY.front);
+                    GL11.glDisable(GL11.GL_SCISSOR_TEST);
+                    GL11.glColorMask(true, true, true, true);
+                    quad(false);
+                } finally {
+                    GL20.glUseProgram(0);
+                    BlurPass.screen(before);
+                }
                 int next = HISTORY.front;
                 HISTORY.front = HISTORY.back;
                 HISTORY.back = next;
             } else {
+                BLEND.release(generation);
                 HISTORY.dropBack(generation, DELETE);
-                if (blur && valid) {
-                    float alpha = weight(type, dt, distance, yawChange + pitchChange);
-                    if (alpha > 0) drawHistory(alpha);
+                if (HISTORY.resetSize(game.width, game.height, generation, DELETE) || type != mode) {
+                    if (HISTORY.front == 0) HISTORY.front = GL11.glGenTextures();
+                    if (HISTORY.front == 0) { previous = 0; return; }
+                    BlurPass.picture(HISTORY.front, GL11.GL_RGBA8, GL11.GL_UNSIGNED_BYTE, GL11.GL_NEAREST, game.width, game.height);
                 }
-                // Classic and Camera-aware intentionally carry forward the blended output.
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, HISTORY.front);
-                copyFrame();
+                GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, HISTORY.width, HISTORY.height);
             }
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, HISTORY.front);
             if (color) {
-                // Keep ungraded history for the next frame. In frame-pair mode the
-                // retired back texture can hold the current composited result.
-                int source = type == FRAME_PAIR ? HISTORY.back : HISTORY.front;
-                if (type == FRAME_PAIR) {
-                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, source);
-                    copyFrame();
-                }
                 if (COLOR.begin(generation, StudioConfig.Mod.WORLD_COLOR.get(0) / 100f)) {
-                    try { drawTexture(source, 1f); }
+                    try { quad(true); }
                     finally { GL20.glUseProgram(0); }
-                }
-            } else COLOR.release(generation);
+                } else if (blur) quad(true);
+            } else {
+                COLOR.release(generation);
+                quad(true);
+            }
         } finally {
             GL11.glPopAttrib();
         }
@@ -159,45 +170,56 @@ public final class MotionTrail {
         yaw = cameraYaw; pitch = cameraPitch;
     }
 
-    private static float weight(int type, double dt, double distance, double turn) {
-        double decay = Math.min(.995, Math.exp(-dt / StudioConfig.Mod.BLUR.get(0)));
-        if (type == CLASSIC) return (float) decay;
-        if (type == FRAME_PAIR) return (float) (.5 * decay);
-        // Rate-based so camera gating does not get weaker merely because FPS increased.
-        double motion = Math.min(1.0, Math.max(distance * 1000 / (dt * 9), turn * 1000 / (dt * 160)));
-        return (float) (decay * motion * motion * (3 - 2 * motion));
+    private static void stopTurn() {
+        CAMERA_TURN.forget();
+        turnWorld = turnCamera = null;
+        if (TURN.active() && gg.gore.client.boot.CurrentContext.check() == null) TURN.release(CONTEXT_TOKEN.get());
     }
 
-    private static int newTexture() {
-        int id = GL11.glGenTextures();
-        if (id == 0) return 0;
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, HISTORY.width, HISTORY.height, 0,
-            GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        return id;
+    /** Before the hand is drawn, so that it stays sharp. */
+    public static void turn(Minecraft game) {
+        Entity camera = game.getCamera();
+        if (!StudioConfig.Mod.BLUR.enabled || StudioConfig.Mod.BLUR.get(1) == TRAIL || game.world == null || camera == null || game.options.anaglyph) {
+            if (turnWorld != null) stopTurn();
+            return;
+        }
+        if (turnWorld != game.world || turnCamera != camera) { turnWorld = game.world; turnCamera = camera; CAMERA_TURN.forget(); }
+        if (game.screen != null) { CAMERA_TURN.forget(); return; }
+        float pitch = StudioInput.cameraPitch(camera, camera.pitch);
+        if (!CAMERA_TURN.see(StudioInput.cameraYaw(camera, camera.yaw), pitch, System.nanoTime(), StudioConfig.Mod.BLUR.get(0) * .5F, ANGLES)) return;
+        if (GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0) return;
+        Object generation = CONTEXT_TOKEN.get();
+        if (generation == null) return;
+        VIEW.clear(); LENS.clear();
+        GL11.glGetInteger(GL11.GL_VIEWPORT, VIEW);
+        GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, LENS);
+        int w = VIEW.get(2), h = VIEW.get(3);
+        float wide = LENS.get(0), high = LENS.get(5);
+        if (w <= 0 || h <= 0 || !(Math.abs(wide) > .01F) || !(Math.abs(high) > .01F)) return;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_TEXTURE_BIT
+            | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TRANSFORM_BIT | GL11.GL_CURRENT_BIT);
+        try {
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            if (!TURN.begin(generation, VIEW.get(0), VIEW.get(1), w, h)) return;
+            try {
+                double right = Math.toRadians(ANGLES[0]), down = Math.toRadians(ANGLES[1]), tilt = Math.toRadians(pitch);
+                if (game.options.perspective == 2) tilt = -tilt;
+                GL20.glUniform1i(TURN.at[0], 0);
+                GL20.glUniform2f(TURN.at[1], 1 / Math.abs(wide), 1 / Math.abs(high));
+                GL20.glUniform3f(TURN.at[2], (float) (game.options.perspective == 2 ? -down : down), (float) (right * Math.cos(tilt)), (float) (right * Math.sin(tilt)));
+                quad(true);
+            } finally { GL20.glUseProgram(0); }
+        } finally { GL11.glPopAttrib(); }
     }
 
-    private static void copyFrame() {
-        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, HISTORY.width, HISTORY.height);
-    }
-
-    private static void drawHistory(float alpha) {
-        drawTexture(HISTORY.front, alpha);
-    }
-
-    private static void drawTexture(int texture, float alpha) {
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+    private static void quad(boolean keepAlpha) {
         GL11.glDisable(GL11.GL_ALPHA_TEST); GL11.glDisable(GL11.GL_DEPTH_TEST); GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_FOG); GL11.glDisable(GL11.GL_CULL_FACE); GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_BLEND); GL11.glDepthMask(false);
-        GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
+        GL11.glDisable(GL11.GL_BLEND); GL11.glDepthMask(false);
+        if (keepAlpha) GL11.glColorMask(true, true, true, false);
         GL11.glMatrixMode(GL11.GL_PROJECTION); GL11.glPushMatrix(); GL11.glLoadIdentity();
         GL11.glMatrixMode(GL11.GL_MODELVIEW); GL11.glPushMatrix(); GL11.glLoadIdentity();
-        GL11.glColor4f(1, 1, 1, alpha);
+        GL11.glColor4f(1, 1, 1, 1);
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glTexCoord2f(0, 0); GL11.glVertex2f(-1, -1);
         GL11.glTexCoord2f(1, 0); GL11.glVertex2f(1, -1);

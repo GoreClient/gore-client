@@ -42,6 +42,10 @@ abstract class StudioGameRendererMixin {
         MotionTrail.onRenderBegin(minecraft);
     }
 
+    /** The world is on the screen, the hand is not yet. */
+    @Inject(method="render(IFJ)V",at=@At(value="INVOKE",target="Lnet/minecraft/client/render/GameRenderer;renderItemInHand(FI)V"),require=1,allow=1)
+    private void gore$turnBlur(int pass,float delta,long deadline,CallbackInfo ci){MotionTrail.turn(minecraft);}
+
     @Redirect(method="getFov(FZ)F",at=@At(value="FIELD",target="Lnet/minecraft/client/options/GameOptions;fov:F"))
     private float gore$baseFov(GameOptions options){return Mod.FOV.enabled?Mod.FOV.get(0):options.fov;}
 

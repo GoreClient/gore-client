@@ -23,6 +23,7 @@
  * "MINECRAFT" LINKING EXCEPTION TO THE GPL
  */
 // Modified for Gore Client, 2026-12-23: joins their swing, bow and equip mixins and uses Gore's settings.
+// Modified for Gore Client, 2026-12-29: a new text on the held item does not lower the hand.
 // Source: https://github.com/Polyfrost/OverflowAnimationsV2 (commit 936997c1)
 
 package gg.gore.client.mixin;
@@ -41,6 +42,7 @@ import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -81,10 +83,23 @@ abstract class OverflowHandMixin {
         }
     }
 
+    /** Hypixel sends the item in your hand again and again with another text on it. The hand must not dip each time. */
+    @Unique
+    private boolean gore$onlyTextChanged() {
+        final PlayerInventory inventory = this.minecraft.player.inventory;
+        final ItemStack stack = inventory.getSelectedItem();
+        if (this.selectedSlot != inventory.selectedSlot || stack == null || this.itemInHand == null
+                || stack.getItem() != this.itemInHand.getItem() || stack.getMetadata() != this.itemInHand.getMetadata() || stack.size != this.itemInHand.size) {
+            return false;
+        }
+        this.itemInHand = stack;
+        return true;
+    }
+
     @ModifyVariable(method = "tick()V", at = @At("LOAD"))
     private boolean gore$equipLogic(final boolean reequip) {
         if (!OverflowSettings.on(OverflowSettings.ITEM_SWITCH)) {
-            return reequip;
+            return reequip && !gore$onlyTextChanged();
         }
         final PlayerInventory inventory = this.minecraft.player.inventory;
         final ItemStack stack = inventory.getSelectedItem();

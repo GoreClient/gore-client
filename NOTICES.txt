@@ -40,6 +40,11 @@ JAR. The 1.8.9 client is offered under the same license, with its source, by the
 Gore Client owner.
 https://github.com/Polyfrost/OverflowAnimationsV2/tree/936997c1
 
+The Camera type of the Motion blur module in both clients contains modified code from
+PolyBlur by Polyfrost, GPL-3.0. The license text is inside the client JARs. Both
+clients are offered under the same license, with their source, by the Gore Client owner.
+https://github.com/Polyfrost/PolyBlur/tree/ad742e05
+
 AsyncLogger 2.2.3 (LGPL-3.0-only),
 Legacy Dynamic FPS 1.0.0 (MIT), and Ornithe Standard Libraries 0.22.2 (Apache-2.0)
 are distributed as separate modules with pinned source snapshots in source/.

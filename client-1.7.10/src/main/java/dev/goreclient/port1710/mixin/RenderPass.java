@@ -23,6 +23,10 @@ abstract class RenderPass {
         StudioInput.zoomFrame(minecraft);
         MotionTrail.onRenderBegin(minecraft);
     }
+
+    /** The world is on the screen, the hand is not yet. */
+    @Inject(method="renderWorld(FJ)V",at=@At(value="INVOKE",target="Lnet/minecraft/client/render/GameRenderer;renderItemInHand(FI)V"),require=1,allow=1)
+    private void gore$turnBlur(float delta,long deadline,CallbackInfo ci){MotionTrail.turn(minecraft);}
     @Unique private final FloatBuffer gore1710$model=BufferUtils.createFloatBuffer(16);
     @Unique private final FloatBuffer gore1710$projection=BufferUtils.createFloatBuffer(16);
 

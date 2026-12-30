@@ -45,6 +45,7 @@ public enum ModuleGlyph {
             case PING: return MARKER;
             case TEAM_TAGGER: return TEAM;
             case CENTERED_INVENTORY: return MODULES;
+            case OPTIFINE_CAPES: return MODULES;
             case TNT_TIMER: return TNT;
             case HUNGER_SATURATION: return FOOD;
             case CLEAR_GLASS: return BOX;

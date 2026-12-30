@@ -16,9 +16,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -30,17 +28,24 @@ import javax.imageio.ImageIO;
  * read. A pack that is wanted gets copied into Gore's own folder.
  */
 public final class PackFolders {
-    private static final int PICTURE=64,MOST=2000;
+    private static final int PICTURE=64,MOST=2000,DEEP=4;
     private static final long BIGGEST=2L<<30;
-    /** Another client. Everything here is filled in by {@link #look} before anybody else sees it. */
+    /** Another client, or a folder of packs inside one. Everything here is filled in by {@link #look} before anybody else sees it. */
     public static final class Client {
         public final String name;
         /** Its folders that exist, the most likely one first. */
         public final List<File> folders=new ArrayList<>();
+        /** Folders with packs in them. */
+        public final List<Client> inside=new ArrayList<>();
         public final List<Pack> packs=new ArrayList<>();
         /** Packs that only fit a newer Minecraft. */
         public int newer;
-        Client(String name){this.name=name;}
+        /** Null for a client. */
+        public final Client parent;
+        Client(String name,Client parent){this.name=name;this.parent=parent;}
+        /** Packs in here and in the folders inside. */
+        public int all(){int n=packs.size();for(Client one:inside)n+=one.all();return n;}
+        public int allNewer(){int n=newer;for(Client one:inside)n+=one.allNewer();return n;}
     }
     public static final class Pack {
         public final File file;
@@ -107,32 +112,65 @@ public final class PackFolders {
         return all;
     }
     private static void add(List<Client> all,String name,File... places){
-        Client client=new Client(name);
-        Map<String,Pack> packs=new LinkedHashMap<>();
+        Client client=new Client(name,null);
         int most=-1;
+        int[] left={MOST};
         for(File place:places){
-            File[] here=place.listFiles();
-            if(here==null)continue;
-            int fit=0;
-            for(File file:here){
-                if(packs.size()>=MOST)break;
-                boolean folder=file.isDirectory();
-                if(!folder&&!file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".zip"))continue;
-                Pack pack=new Pack(file,folder);
-                int format;
-                try{format=read(pack,folder);}
-                catch(IOException|RuntimeException notAPack){continue;}
-                if(format!=1){if(format>1)client.newer++;continue;}
-                fit++;
-                packs.putIfAbsent(pack.name.toLowerCase(java.util.Locale.ROOT),pack);
-            }
+            if(!place.isDirectory())continue;
+            int before=client.all();
+            read(client,place,0,left);
             // The folder that opens is the one with the most packs for this game.
+            int fit=client.all()-before;
             if(fit>most){most=fit;client.folders.add(0,place);}else client.folders.add(place);
         }
         if(client.folders.isEmpty())return;
-        client.packs.addAll(packs.values());
-        client.packs.sort(Comparator.comparing(p->p.name,String.CASE_INSENSITIVE_ORDER));
+        tidy(client);
         all.add(client);
+    }
+    private static void read(Client into,File place,int depth,int[] left){
+        File[] here=place.listFiles();
+        if(here==null)return;
+        for(File file:here){
+            if(left[0]--<=0)return;
+            boolean folder=file.isDirectory();
+            if(folder&&!new File(file,"pack.mcmeta").isFile()){
+                // Packs sorted into folders. Links could lead anywhere, or back here.
+                if(depth>=DEEP||Files.isSymbolicLink(file.toPath()))continue;
+                Client sub=null;
+                for(Client one:into.inside)if(one.name.equalsIgnoreCase(file.getName()))sub=one;
+                boolean fresh=sub==null;
+                if(fresh)sub=new Client(file.getName(),into);
+                read(sub,file,depth+1,left);
+                sub.folders.add(file);
+                if(fresh&&(sub.newer>0||!sub.packs.isEmpty()||!sub.inside.isEmpty()))into.inside.add(sub);
+                continue;
+            }
+            if(!folder&&!file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".zip"))continue;
+            Pack pack=new Pack(file,folder);
+            int format;
+            try{format=read(pack,folder);}
+            catch(IOException|RuntimeException notAPack){continue;}
+            if(format!=1){if(format>1)into.newer++;continue;}
+            boolean known=false;
+            for(Pack one:into.packs)known|=one.name.equalsIgnoreCase(pack.name);
+            if(!known)into.packs.add(pack);
+        }
+    }
+    private static void tidy(Client client){
+        for(int i=client.inside.size();i-->0;){
+            Client sub=client.inside.get(i);
+            tidy(sub);
+            // An unpacked zip often is a folder with nothing but the real pack folder in it.
+            if(sub.inside.isEmpty()&&sub.newer==0&&sub.packs.size()==1&&sub.packs.get(0).file.isDirectory()){
+                client.inside.remove(i);
+                Pack only=sub.packs.get(0);
+                boolean known=false;
+                for(Pack one:client.packs)known|=one.name.equalsIgnoreCase(only.name);
+                if(!known)client.packs.add(only);
+            }
+        }
+        client.inside.sort(Comparator.comparing(c->c.name,String.CASE_INSENSITIVE_ORDER));
+        client.packs.sort(Comparator.comparing(p->p.name,String.CASE_INSENSITIVE_ORDER));
     }
 
     /** The number of the pack format: 1 is for 1.6 to 1.8.9. 0: no pack. */

@@ -119,6 +119,7 @@ abstract class LocalWardrobe {
     @Unique
     private Identifier gore1710$choose(ClientPlayerEntity entity){
         Identifier chosen=GoreCosmetics.localTexture(entity);
-        return chosen==null?GoreCloudCosmetics.cape(Minecraft.getInstance(),entity):chosen;
+        if(chosen==null)chosen=GoreCloudCosmetics.cape(Minecraft.getInstance(),entity);
+        return chosen==null?dev.goreclient.port1710.studio.OptifineCapes.of(entity.getUuid(),entity.getName()):chosen;
     }
 }

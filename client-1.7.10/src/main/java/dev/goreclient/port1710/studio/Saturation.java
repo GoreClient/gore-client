@@ -7,58 +7,51 @@ import net.minecraft.server.entity.living.player.ServerPlayerEntity;
 
 /**
  * The hidden part of the food bar. The server only sends it together with a new health or food level, so what the game knows gets
- * old while you run and jump. In your own world the real value is read. On a server the hunger rules of the game are followed from
- * the last value it sent, and every new value from the server puts it right again.
+ * old while you run and jump. In your own world the real value is read. On a server it is the last value sent, less what the hunger
+ * rules took since then where the server goes by them (see SaturationCount).
  */
 public final class Saturation {
+    private static final SaturationCount COUNT = new SaturationCount();
     private static PlayerEntity who;
-    private static float shown, sent, spent, health, real = -1;
-    private static int food, extra;
-    private static boolean still;   // this server does not take saturation away
+    private static Object where;
+    private static float real = -1;
+    private static double x, z;
 
     private Saturation() {}
 
     public static float level(Minecraft game) { return game.player == null ? 0 : real >= 0 ? real : guess(game.player); }
 
     /** What it should be by the rules, also in your own world. */
-    public static float guess(PlayerEntity player) { return player == who ? shown : player.getHungerManager().getSaturationLevel(); }
+    public static float guess(PlayerEntity player) { return player == who ? COUNT.shown() : player.getHungerManager().getSaturationLevel(); }
 
     /** The real value in your own world, below zero elsewhere. */
     public static float real() { return real; }
 
+    /** Whether this server was seen to go by the hunger rules. */
+    public static boolean counting() { return COUNT.proven(); }
+
     /** The server's word: this is right at this moment. */
     public static void told(PlayerEntity player, float hearts, int level, float saturation) {
-        if (player != who) { who = player; spent = 0; }
-        else {
-            boolean hurt = hearts < health, ate = level > food;
-            if (hurt) spent += .3F;
-            if (!ate) {
-                if (saturation == sent && shown < sent - 1.5F) still = true;
-                else if (saturation < sent) still = false;
-                if (saturation < shown - .5F) spent = 0;                              // it was one step ahead of us
-                else if (saturation > shown + .5F && saturation <= sent) spent = 3.9F; // we were ahead
-            }
-            if (spent > 4) spent = 4;   // whatever was due is in its number already
-            // Healing from a full food bar costs food.
-            if (!hurt && level >= 18 && hearts > health && hearts <= health + 1.01F && !player.hasStatusEffect(StatusEffect.REGENERATION)) spent += 3;
-        }
-        health = hearts; food = level; shown = sent = saturation; extra = 0;
+        // Moving to another game on a network is a new world, coming back to life is not.
+        if (player.world != where) { where = player.world; COUNT.reset(); }
+        if (player != who) { who = player; COUNT.reborn(); }
+        COUNT.told(hearts, level, saturation, player.hasStatusEffect(StatusEffect.REGENERATION));
     }
 
     /** Running, jumping, swimming and hitting, as the game itself counts it. */
     public static void tired(PlayerEntity player, float amount) {
-        if (player == who && !still && !player.abilities.invulnerable) spent = Math.min(spent + amount, 40);
+        if (player == who && !player.abilities.invulnerable) COUNT.tired(amount);
     }
 
     public static void tick(Minecraft game) {
         PlayerEntity player = game.player;
-        if (player == null) { who = null; still = false; real = -1; return; }
-        if (player == who && spent > 4) {
-            spent -= 4;
-            if (shown > 1) shown -= 1;
-            // The server says so when it reaches zero. Silence means that it does not count.
-            else if (shown > 0 && ++extra > 2) { still = true; spent = 0; shown = sent; }
+        if (player == null) { who = null; where = null; COUNT.reset(); real = -1; return; }
+        if (player == who) {
+            double far = Math.max(Math.abs(player.x - x), Math.abs(player.z - z));
+            if (far > 10) COUNT.doubt();   // nobody walks that far in one tick
+            COUNT.tick();
         }
+        x = player.x; z = player.z;
         real = own(game, player);
     }
 
