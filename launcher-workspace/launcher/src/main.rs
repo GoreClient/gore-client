@@ -1,5 +1,5 @@
-// Opened by a double-click, so without a text window. The installed launcher is started by GoreClient.exe instead.
-#![cfg_attr(feature = "gore-slide-preview", windows_subsystem = "windows")]
+// The released launcher is a window, not a text program. Output still reaches whoever started it with pipes.
+#![cfg_attr(all(not(test), any(feature = "gore-slide-preview", feature = "gore-bootstrap-owner-release")), windows_subsystem = "windows")]
 mod auth;
 mod download;
 mod lighting_fixture;
@@ -24,6 +24,8 @@ mod vendor_java;
 #[cfg(all(windows, feature = "gore-friends-vendor-pylon"))]
 mod vendor_pylon;
 #[cfg(windows)]
+mod privacy;
+#[cfg(windows)]
 #[path = "native.rs"]
 mod window;
 #[cfg(windows)]
@@ -40,6 +42,10 @@ mod release_cleanup;
 #[cfg(windows)]
 mod housekeeping;
 mod quick_join;
+#[cfg(windows)]
+mod home;
+mod game_files;
+mod client_integrity;
 
 use anyhow::{Context, Result, ensure};
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
@@ -743,9 +749,12 @@ fn main() -> Result<()> {
                 .context("the supervised Gore Client profile must be absolute")?;
             ensure!(bundled_client.is_file(), "Gore Client bundle is incomplete");
             // Installed updaters cannot replace themselves; refresh GoreClient.exe from here.
-            profile_upgrade::migrate(&data)?;
-            outer_update::start(&data);
             release_cleanup::start(&executable, &data);
+            // An older GoreClient.exe still names the earlier folder.
+            let data = home::player_data(&home::user_folder()?, &user_mods::local_folder()?, &data);
+            profile_upgrade::migrate(&data)?;
+            game_files::prepare(&data);
+            outer_update::start(&data);
             window::run(&executable, &data, &bundled_client, true)
         })();
         if let Err(error) = &opened { bootstrap_protocol::child_failed(error); }
@@ -807,6 +816,7 @@ fn main() -> Result<()> {
     };
     #[cfg(all(windows, feature = "gore-future-1710"))]
     if let Action::Play1710(request) = &cli.action {
+        game_files::at(&cli.data_dir);
         return gore1710_entry::dispatch(&executable, &cli.data_dir, request);
     }
     if let Action::Play { profile, .. } = &mut cli.action {
@@ -930,6 +940,13 @@ fn main() -> Result<()> {
         ensure!(path.is_file(), "Gore Client JAR must be a file");
     }
     let legacy_play = matches!(&cli.action, Action::Play { auth_provider: auth::ProviderKind::Legacy, .. });
+    // A damaged bundle must stop Play before provisioning or requesting a session.
+    let verified_client = if matches!(&cli.action, Action::Play { .. }) {
+        client_integrity::verify(options.mod_jar.as_deref(), mod_jar.as_deref(), &bundled_client)?
+    } else {
+        None
+    };
+    game_files::at(&cli.data_dir);
     let player_mods = user_mods::select(&cli.action, mode, mod_jar.as_deref(), &bundled_client)?;
     ensure!(player_mods != Some(user_mods::Choice::TrustedOnce) || !reauthenticate,
         "sign in separately before using --trust-custom-mods");
@@ -1226,18 +1243,16 @@ fn main() -> Result<()> {
         };
         let natives = install.stage_natives(&root)?;
         #[cfg(all(windows, feature = "gore-future-1710"))]
-        if player_mods.is_some() && mod_jar.as_deref().is_some_and(|jar|
-            dunce::canonicalize(&bundled_client).is_ok_and(|path| path == jar)) {
+        if player_mods.is_some() && verified_client.is_some() {
             shared_options::before_play(&root, &install.instance, shared_options::Edition::Modern);
+            privacy::before_play(&root, &install.instance);
         }
         // Play of our own client file, with or without the player's mods.
-        let bundled_play = legacy_play
-            && mod_jar.as_ref().is_some_and(|jar| dunce::canonicalize(&bundled_client).as_ref().ok() == Some(jar))
-            && fs::read(&bundled_client).is_ok_and(|bytes| bytes.as_slice() == include_bytes!("../../gore-client.jar"));
+        let bundled_play = legacy_play && verified_client.is_some();
         // Our own client with our own renderer. Anything else keeps the graphics it was made for.
         if bundled_play && pylon_runtime && performance_features && use_celeritas && trial_agent.is_none() {
             let engine = natives.path().join(performance::VULKAN_NAME);
-            fs::write(&engine, performance::VULKAN)?;
+            fs::write(&engine, game_files::VULKAN.read()?)?;
             extra_mods.push(engine);
             install.extra_jvm_arguments.extend(
                 performance::vulkan_arguments(&install.instance.join("gore-performance.properties")).iter().map(|s| (*s).into()));

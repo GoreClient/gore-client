@@ -66,6 +66,20 @@ pub(super) fn local_app_data() -> Result<PathBuf> {
     ensure!(drive_absolute(&result), "Local AppData must be an absolute drive path");
     Ok(result)
 }
+/// The folder for this start. Only the real profile lives in the home folder.
+pub(super) fn data_folder(profile: &crate::pilot::Root) -> Result<(PathBuf, Option<String>)> {
+    let local = local_app_data()?;
+    if !matches!(profile, crate::pilot::Root::Friends) { return Ok((local.join(profile.name()), None)); }
+    Ok(crate::home::choose(&crate::home::user_folder()?, &local))
+}
+/// The release store this launcher was started from. An updater from before 0.1.41 has its own in the earlier folder.
+#[cfg(feature = "gore-future-1710")]
+fn running_store(executable: &Path, data: &Path) -> Result<PathBuf> {
+    let before = local_app_data()?.join(crate::home::EARLIER).join("updates").join("gore-bootstrap-v2-vendor-jbr-pylon-no-lighting");
+    if !crate::home::is_home(data) { return Ok(data.join("updates").join("gore-bootstrap-v2-vendor-jbr-pylon-no-lighting")); }
+    let executable = dunce::canonicalize(executable)?;
+    Ok(if dunce::canonicalize(&before).is_ok_and(|b| executable.starts_with(b)) { before } else { crate::home::store(data) })
+}
 pub(super) fn ordinary(handle: &File, directory: bool) -> Result<()> {
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // Examine the opened object itself, not a path that might resolve another endpoint.
@@ -146,26 +160,26 @@ pub(super) struct Cache {
     _single_writer: File,
 }
 impl Cache {
-    pub fn open(profile: &crate::pilot::Root) -> Result<Self> {
-        Self::open_named(&profile.name())
-    }
+    pub fn open(data: &Path) -> Result<Self> { Self::open_data(data.to_owned()) }
     #[cfg(feature = "gore-local-preview")]
     pub fn preview() -> Result<Self> { Self::open_named("GoreClient-Preview") }
     fn open_named(name: &str) -> Result<Self> {
         Self::open_under(&local_app_data().context(Trouble::Folder)?, name)
     }
-    fn open_under(local: &Path, name: &str) -> Result<Self> {
-        let mut directories = hold_chain(local).context(Trouble::Folder)?;
-        let data = local.join(name);
+    fn open_under(local: &Path, name: &str) -> Result<Self> { Self::open_data(local.join(name)) }
+    fn open_data(data: PathBuf) -> Result<Self> {
+        let mut directories = hold_chain(data.parent().context(Trouble::Folder)?).context(Trouble::Folder)?;
         directories.push(create_dir(&data).context(Trouble::Folder)?);
+        let home = crate::home::is_home(&data);
         let updates = data.join("updates");
-        directories.push(create_dir(&updates).context(Trouble::Folder)?);
+        if !home { directories.push(create_dir(&updates).context(Trouble::Folder)?); }
         // Preserve the old slot and saves. A vendor-layout supervisor cannot reuse an old manifest.
         let root = updates.join(if cfg!(feature = "gore-friends-vendor-pylon") {
             "gore-bootstrap-v2-vendor-jbr-pylon-no-lighting"
         } else if cfg!(feature = "gore-friends-vendor-jbr") {
             "gore-bootstrap-v1-vendor-jbr"
         } else { "gore-bootstrap-v1" });
+        let root = if home { crate::home::store(&data) } else { root };
         directories.push(create_dir(&root).context(Trouble::Folder)?);
         // A launcher that is just closing lets go within a moment.
         let lock = patient(&[SHARING_VIOLATION], 5, || OpenOptions::new().read(true).write(true).create(true).truncate(false)
@@ -571,7 +585,7 @@ pub(super) fn verify_1710_play(executable: &Path, supplied_data: &Path) -> Resul
     let mut ancestors = hold_chain(&known_data)?;
     let data = dunce::canonicalize(&known_data)?;
     ensure!(dunce::canonicalize(supplied_data)? == data, "not the reviewed managed app directory");
-    let root = data.join("updates").join("gore-bootstrap-v2-vendor-jbr-pylon-no-lighting");
+    let root = running_store(executable, &data)?;
     ancestors.extend(hold_chain(&root.join("releases"))?);
     // Never trust an environment variable or WebView boolean as a release proof.
     let document = held_file(&root.join("active.json"))?;
@@ -625,14 +639,33 @@ fn receive_signed_gore_current() -> Result<()> {
 
 #[cfg(all(feature="gore-bootstrap-owner-release",feature="gore-future-1710"))]
 pub(super) fn read_for_recheck(data:&Path, profile:&crate::pilot::Root)->Result<Vec<u8>> {
-    let expected = local_app_data()?.join(profile.name());
+    ensure!(matches!(profile, crate::pilot::Root::Friends), "wrong managed profile");
+    let expected = crate::user_mods::managed_profile(&local_app_data()?, data);
     let _profile=hold_chain(&expected)?;
     ensure!(dunce::canonicalize(data)? == dunce::canonicalize(&expected)?, "wrong managed profile");
-    let root=expected.join("updates").join("gore-bootstrap-v2-vendor-jbr-pylon-no-lighting");
+    let root=running_store(&std::env::current_exe()?, &expected)?;
     let _parents=hold_chain(&root)?;
     let mut raw=Vec::new();
     held_file(&root.join("active.json"))?.take(update::MAX_MANIFEST+1).read_to_end(&mut raw)?;
     ensure!(raw.len() as u64 <= update::MAX_MANIFEST,"oversized active document");
     Ok(raw)
+}
+
+/// Play from the home folder with the real signed package, in a scratch user folder.
+#[cfg(all(test, feature = "gore-updater-qa", feature = "gore-future-1710"))]
+#[test]
+fn home_play_finds_the_signed_release() -> Result<()> {
+    let home = crate::home::user_folder()?.join(crate::home::HOME);
+    let exe = home.join("launcher/releases").join(env!("CARGO_PKG_VERSION")).join("app/gore.exe");
+    assert_eq!(crate::user_mods::managed_profile(&local_app_data()?, &home), home);
+    let active = verify_1710_play(&exe, &home)?;
+    assert_eq!(active.data, dunce::canonicalize(&home)?);
+    drop(active);
+    // A copy outside the signed release is still refused.
+    let stray = home.join("gore.exe");
+    fs::copy(&exe, &stray)?;
+    assert!(verify_1710_play(&stray, &home).is_err());
+    fs::remove_file(&stray)?;
+    Ok(())
 }
 

@@ -1,0 +1,135 @@
+# Builds everything from the source in this repository, to show that the source is complete and where a build comes from.
+# It publishes nothing and has no secrets.
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  clients:
+    name: Client ${{ matrix.game }}
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - game: 1.8.9
+            folder: client-1.8.9
+            task: ':client:remapJar'
+            jar: client-1.8.9/client/build/libs/*.jar
+          - game: 1.7.10
+            folder: client-1.7.10
+            task: remapJar
+            jar: client-1.7.10/build/libs/*.jar
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build
+        working-directory: ${{ matrix.folder }}
+        run: ./gradlew.bat --no-daemon --console=plain ${{ matrix.task }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-${{ matrix.game }}
+          path: ${{ matrix.jar }}
+          if-no-files-found: error
+
+  renderer:
+    name: Velox ${{ matrix.game }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ['1.8.9', '1.7.10']
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build
+        working-directory: velox
+        run: ./gradlew.bat --no-daemon --no-configuration-cache --console=plain '-Pceleritas_target_subprojects=ornithe' '-Pceleritas_target_versions=${{ matrix.game }}' ':ornithe:${{ matrix.game }}:packageJar'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: velox-${{ matrix.game }}
+          path: velox/**/build/libs/**/*.jar
+          if-no-files-found: error
+
+  windows:
+    name: Launcher, updater and Vulkan engine
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      RUST: 1.91.1-x86_64-pc-windows-gnullvm
+      LLVM: llvm-mingw-20261117-ucrt-x86_64
+      LLVM_SHA256: 4d002e330a0f703625aa5ccbc37e96f8f824413e163bfc7336774aabd2c3a412
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Get the compiler
+        run: |
+          $zip = "$env:RUNNER_TEMP/llvm.zip"
+          curl.exe -fsSL --retry 3 -o $zip "https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/$env:LLVM.zip"
+          if ((Get-FileHash $zip).Hash -ne $env:LLVM_SHA256) { throw 'LLVM-MinGW has the wrong SHA-256' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          $home_ = "$env:RUNNER_TEMP/$env:LLVM"
+          rustup toolchain install $env:RUST --profile minimal --no-self-update
+          if ($LASTEXITCODE) { throw 'Rust' }
+          "$home_/bin" >> $env:GITHUB_PATH
+          "GORE_BOOTSTRAP_LLVM_MINGW=$home_" >> $env:GITHUB_ENV
+          "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=$home_/bin/x86_64-w64-mingw32-clang.exe" >> $env:GITHUB_ENV
+          "RUSTUP_TOOLCHAIN=$env:RUST" >> $env:GITHUB_ENV
+      - name: Launcher
+        working-directory: launcher-workspace
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked --target x86_64-pc-windows-gnullvm --bin gore --features gore-bootstrap-owner-release,gore-built-in-packs,gore-1710-celeritas-preview,gore-public-cosmetics-rollout
+      - name: Updater
+        working-directory: launcher-workspace
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked --target x86_64-pc-windows-gnullvm --bin GoreClient --features gore-bootstrap-owner-release
+      - name: Vulkan engine
+        working-directory: velox/vulkan/native
+        run: cargo build --release --locked --target x86_64-pc-windows-gnullvm
+      - name: Collect
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          $t = 'x86_64-pc-windows-gnullvm/release'
+          Copy-Item "launcher-workspace/target/$t/gore.exe", "launcher-workspace/target/$t/GoreClient.exe", "velox/vulkan/native/target/$t/gore_vk.dll" out
+          # The launcher needs this file beside it. It is Microsoft's, from the webview2-com-sys package.
+          Copy-Item (Get-ChildItem "launcher-workspace/target/$t/build/webview2-com-sys-*/out/x64/WebView2Loader.dll")[0] out
+          Get-ChildItem out | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)  $($_.VersionInfo.ProductName) $($_.VersionInfo.ProductVersion)" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-unsigned
+          path: out
+          if-no-files-found: error

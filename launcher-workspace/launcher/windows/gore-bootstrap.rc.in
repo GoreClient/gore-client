@@ -1,5 +1,6 @@
 // Standard Win32 VERSIONINFO values, without an SDK header requirement.
 101 ICON "__GORE_CROW_PATH__"
+1 24 "__MANIFEST_PATH__"
 1 VERSIONINFO
  FILEVERSION __NUMERIC_VERSION__
  PRODUCTVERSION __NUMERIC_VERSION__
@@ -13,10 +14,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Gore Client Launcher"
+      VALUE "CompanyName", "Gore Client"
+      VALUE "FileDescription", "__DESCRIPTION__"
       VALUE "FileVersion", "__TEXT_VERSION__"
-      VALUE "InternalName", "GoreClient"
-      VALUE "OriginalFilename", "GoreClient.exe"
+      VALUE "InternalName", "__INTERNAL__"
+      VALUE "OriginalFilename", "__INTERNAL__.exe"
+      VALUE "LegalCopyright", "Gore Client, GPL-3.0"
       VALUE "ProductName", "Gore Client"
       VALUE "ProductVersion", "__TEXT_VERSION__"
     END

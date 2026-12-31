@@ -861,7 +861,8 @@ impl eframe::App for Launcher {
             }
         });
         self.edit_servers(ctx);
-        if self.editing.is_none() {
+        self.ask_privacy(ctx);
+        if self.editing.is_none() && !self.ask {
             launcher_edge_drag(ctx);
         }
         self.console.show(ctx);

@@ -24,11 +24,7 @@ public enum PortArt {
     EMBER("capes/ember",64,32),
     ASH("capes/ash",64,32),
     CLASSIC("capes/classic",64,32),
-    KETCHUP("capes/ketchup",2048,1024),
-    COACH("capes/coach",2048,1024),
-    FREEWAVE("capes/freewave",2048,1024),
-    GRAPES("capes/grapes",2048,1024),
-    BLEOOD("capes/bleood",2048,1024);
+    COACH("capes/coach",2048,1024);
 
     final String path;
     final int width,height;

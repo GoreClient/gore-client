@@ -146,7 +146,10 @@ fn hold_chain(path: &Path) -> Result<Vec<File>> {
 }
 
 #[cfg(all(windows, feature = "gore-friends-managed", not(test)))]
-fn expected_managed_data(data: &Path) -> Result<PathBuf> {
+fn expected_managed_data(data: &Path) -> Result<PathBuf> { Ok(managed_profile(&local_folder()?, data)) }
+
+#[cfg(windows)]
+pub(crate) fn local_folder() -> Result<PathBuf> {
     use std::{
         ffi::{OsString, c_void},
         os::windows::ffi::OsStringExt,
@@ -165,12 +168,12 @@ fn expected_managed_data(data: &Path) -> Result<PathBuf> {
     ensure!(status >= 0 && !path.0.is_null(), "Windows did not provide the launcher data folder");
     let count = (0..32767).find(|&i| unsafe { *path.0.add(i) == 0 }).context("invalid Windows data path")?;
     let local = PathBuf::from(OsString::from_wide(unsafe { std::slice::from_raw_parts(path.0, count) }));
-    Ok(managed_profile(&local, data))
+    Ok(local)
 }
 
 pub(crate) fn managed_profile(local: &Path, data: &Path) -> PathBuf {
     let preview = local.join("GoreClient-Preview");
-    if data == preview { preview } else { local.join("GoreClient-Friends") }
+    if data == preview { preview } else if crate::home::is_home(data) { data.to_owned() } else { local.join("GoreClient-Friends") }
 }
 
 fn data_folder(data: &Path) -> Result<(PathBuf, Vec<File>)> {

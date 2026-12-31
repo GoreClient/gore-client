@@ -53,19 +53,26 @@ fn main() {
     let [major, minor, patch]: [u16; 3] = nums.try_into().expect("three file version components");
     println!("cargo::rerun-if-changed=windows/gore-g.ico");
     let icon = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("Cargo package directory")).join("windows/gore-g.ico");
+    println!("cargo::rerun-if-changed=windows/gore.manifest");
+    let manifest = icon.with_file_name("gore.manifest");
     let metadata = include_str!("windows/gore-bootstrap.rc.in")
         .replace("__GORE_CROW_PATH__", &icon.to_string_lossy().replace('\\', "/"))
+        .replace("__MANIFEST_PATH__", &manifest.to_string_lossy().replace('\\', "/"))
         .replace("__NUMERIC_VERSION__", &format!("{major},{minor},{patch},0"))
         .replace("__TEXT_VERSION__", &format!("{major}.{minor}.{patch}.0"));
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo OUT_DIR"));
-    let rc = out.join("gore-bootstrap.rc");
-    let res = out.join("gore-bootstrap.res");
-    fs::write(&rc, metadata).expect("write generated bootstrap version resource");
-    let resource = target_resource(&target, &rc, &res, &out);
-    println!("cargo::rustc-link-arg-bin=GoreClient={}", resource.display());
+    // Each program carries its own name.
+    let resource = |internal: &str, description: &str| {
+        let folder = out.join(internal);
+        fs::create_dir_all(&folder).expect("resource folder");
+        let (rc, res) = (folder.join("version.rc"), folder.join("version.res"));
+        fs::write(&rc, metadata.replace("__INTERNAL__", internal).replace("__DESCRIPTION__", description)).expect("write version resource");
+        target_resource(&target, &rc, &res, &folder)
+    };
+    println!("cargo::rustc-link-arg-bin=GoreClient={}", resource("GoreClient", "Gore Client Updater").display());
     // Windows Explorer falls back to the internal filename for the running
     // managed window if only its supervisor carries the product resource.
     if env::var_os("CARGO_FEATURE_GORE_BOOTSTRAP_OWNER_RELEASE").is_some() {
-        println!("cargo::rustc-link-arg-bin=gore={}", resource.display());
+        println!("cargo::rustc-link-arg-bin=gore={}", resource("gore", "Gore Client").display());
     }
 }

@@ -65,8 +65,17 @@ public final class GoreCloudCosmetics {
         startup(game);
     }
     public static void startup(Minecraft game){
-        if(!LIVE||game==null||!started.compareAndSet(false,true))return;
+        if(!LIVE||game==null||!wanted()||!started.compareAndSet(false,true))return;
         check(game,null);
+    }
+    /** With everything switched off there is no reason to talk to our service at all. */
+    private static boolean wanted(){
+        return Privacy.online()||Privacy.counted()||StudioConfig.Mod.PARTY.enabled||gg.gore.client.party.SupportInfo.wanted();
+    }
+    /** The switch for capes and badges was used. Our place on the server ends with the connection, or after 5 minutes at the latest. */
+    static void sharingChanged(){
+        generation++;intent++;looks.clear();queue.clear();failed=0;nextLookup=0;lastLookup=0;nextClaim=0;
+        lookupState="";acknowledged=false;status="";
     }
     /** Minecraft keeps one pending login per account, so never prove ownership while a server login is under way. */
     private static boolean quiet(Minecraft game,ClientPlayNetworkHandler joined){
@@ -306,6 +315,7 @@ public final class GoreCloudCosmetics {
         if(!displayError.isEmpty())return displayError;
         if(!viewing())return LIVE?"Hidden here. Others can still see your look.":"Cosmetics hidden on this device.";
         if(!LIVE)return "Local wardrobe. Changes are saved on this device.";
+        if(!Privacy.online())return "Online capes are off. See Right Shift, Controls.";
         if(!ready(game))return verification.isEmpty()?"Checking your account...":verification;
         if(scope==null)return "Your look appears to Gore players on supported servers.";
         if(acknowledged&&failed>0&&!lookupState.isEmpty())return lookupState;
@@ -372,13 +382,13 @@ public final class GoreCloudCosmetics {
             try{roomScope=realm==null?null:publicRealm(realm);}catch(IOException unavailable){roomScope=null;}
         }
         boolean joined=trustedRoster(game,net)&&GoreCosmetics.boundTo(self(game));
-        gg.gore.client.party.LookRoom.tick(ready(game)?partyPass():null,roomScope,!joined?null:capeShown(game)?GoreCosmetics.cape().shareKey():GoreCosmetics.Cape.OFF.shareKey());
+        gg.gore.client.party.LookRoom.tick(ready(game)&&Privacy.online()?partyPass():null,roomScope,!joined?null:capeShown(game)?GoreCosmetics.cape().shareKey():GoreCosmetics.Cape.OFF.shareKey());
     }
     private static boolean connecting(Minecraft game){return game.screen instanceof net.minecraft.client.gui.screen.ConnectScreen;}
     private static final Look[] LIVE_LOOKS=java.util.Arrays.stream(GoreCosmetics.Cape.values()).map(cape->new Look(cape,0)).toArray(Look[]::new);
     /** The live list knows best. Players on older versions are only in the answers we asked for. */
     private static Look look(UUID id){
-        if(id==null)return null;
+        if(id==null||!Privacy.online())return null;
         GoreCosmetics.Cape cape=live(id);
         if(cape!=null)return LIVE_LOOKS[cape.ordinal()];
         Look look=looks.get(id);
@@ -435,9 +445,10 @@ public final class GoreCloudCosmetics {
             }
         }
         boolean verified=ready(game);
-        if(!verified)recheck(game,now);
+        if(!verified&&wanted())recheck(game,now);
         else if(!wasReady)nextLookup=0;   // Looks asked for before the check finished were refused locally.
         wasReady=verified;
+        if(!Privacy.online()){completed=null;status="Online capes are off. See Right Shift, Controls.";return;}
         boolean share=selectionReady(game);
         if(verified&&proofDenied.isEmpty()&&share&&!busy.get()&&(nextClaim==0||now-nextClaim>=0)){
             nextClaim=now+60*SECOND;
@@ -566,7 +577,7 @@ public final class GoreCloudCosmetics {
                 JsonObject ask=GoreCosmeticsHttp.publicEnabled()?publicRequest("challenge",publicationGrant,routeRealm,null):new JsonObject();
                 JsonObject issued=GoreCosmeticsHttp.post("challenge",ask);
                 String ticket=GoreCosmeticsHttp.text(issued,"ticket","[0-9a-f]{64}");
-                if(revision!=intent)return;
+                if(revision!=intent||!Privacy.online())return;
                 stage="Verification";message="Verification unavailable. Retrying.";
                 String id=wire(profile.getId());
                 if(publicationGrant==null||publicationGrant!=grant||!ready(game)||session!=game.getSession())return;

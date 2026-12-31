@@ -9,11 +9,11 @@ use std::{
     time::SystemTime,
 };
 
-const PROFILE: &str = "GoreClient-Friends";
+const PROFILES: [&str; 2] = [crate::home::EARLIER, crate::home::HOME];
 const KEEP_LOGS: usize = 20;
 
 pub(crate) fn start(data: &Path) {
-    if data.file_name().is_none_or(|n| n != PROFILE) { return; }
+    if data.file_name().is_none_or(|n| !PROFILES.iter().any(|p| n == *p)) { return; }
     // List before this game makes its own folders, then delete without delaying the start.
     let found = leftovers(data);
     if found.is_empty() { return; }

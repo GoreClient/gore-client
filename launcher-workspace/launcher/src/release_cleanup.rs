@@ -18,10 +18,11 @@ const PROFILE: &str = "GoreClient-Friends";
 const V1: &str = "gore-bootstrap-v1-vendor-jbr-pylon-no-lighting";
 const V2: &str = "gore-bootstrap-v2-vendor-jbr-pylon-no-lighting";
 /// Updaters this project has retired: exact length and SHA-256.
-const RETIRED: [(u64, &str); 3] = [
+const RETIRED: [(u64, &str); 4] = [
     (3_063_808, "a002e04e55f8985a019819cc69036e5fbfc55e0b0903ebae3aa1809a1c0acf78"),
     (3_063_808, "a2aded625c1214ad551add6efb5a7811ed40e00db903338fb8253c2fde209b94"),
     (2_809_344, "c0ddf531a4fe6bceeae5402e7cc5686a6c85a5b8cc5ccefffe757e3b7247affe"),
+    (3_180_544, "bc1e6cccb0cbab428ea8b2d347862dd2795288c15b4ef67e648a43c8633743f5"),
 ];
 
 pub(crate) fn start(executable: &Path, data: &Path) {
@@ -41,19 +42,19 @@ pub(crate) fn start(executable: &Path, data: &Path) {
 
 fn clean(executable: &Path, data: &Path, version: &str) -> Result<usize> {
     let data = dunce::canonicalize(data)?;
-    ensure!(data.file_name().is_some_and(|n| n == PROFILE), "not the public profile");
+    ensure!(data.file_name().is_some_and(|n| n == PROFILE || n == crate::home::HOME), "not the public profile");
     let slot = dunce::canonicalize(executable)?.parent().and_then(Path::parent).context("release slot")?.to_owned();
     let releases = slot.parent().context("releases folder")?.to_owned();
     let store = releases.parent().context("update store")?.to_owned();
     ensure!(slot.file_name().is_some_and(|n| n == version) && releases.file_name().is_some_and(|n| n == "releases")
-        && store.parent() == Some(data.join("updates").as_path()), "not running from an installed release");
+        && (store.parent() == Some(data.join("updates").as_path()) || crate::home::is_home(&data) && store == data.join("launcher")), "not running from an installed release");
     let _held = custody::hold_chain(&releases)?;
     let active: serde_json::Value = serde_json::from_slice(&fs::read(store.join("active.json"))?)?;
     ensure!(active["version"] == version, "this release is not active yet");
     let own = store.file_name().and_then(|n| n.to_str()).context("store name")?;
-    ensure!(own == V1 || own == V2, "unknown update store");
+    ensure!(own == V1 || own == V2 || own == "launcher", "unknown update store");
     let mut removed = sweep(&releases, version)?;
-    if own == V2 {
+    if own != V1 {
         // The renamed updater never returns to the first store. Skip it if an old updater is open.
         let old = data.join("updates").join(V1);
         if custody::present(&old.join("releases"))? {

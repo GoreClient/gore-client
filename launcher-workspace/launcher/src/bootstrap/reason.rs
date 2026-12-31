@@ -41,6 +41,22 @@ const DISK_FULL: [i32; 2] = [39, 112];
 const VIRUS: [i32; 2] = [225, 226];
 const POLICY: [i32; 1] = [1260];
 const SMART_APP_CONTROL: i32 = 4551;
+
+/// Only explicit Windows security errors block the fallback. Ordinary damaged
+/// files can have Trouble::Blocked context too, so check the original OS code.
+pub(super) fn stop_install(error: &anyhow::Error) -> bool {
+    error.chain().filter_map(|e| e.downcast_ref::<std::io::Error>()?.raw_os_error())
+        .any(|code| VIRUS.contains(&code) || POLICY.contains(&code) || code == SMART_APP_CONTROL)
+}
+
+#[test]
+fn package_policy_refusal_is_terminal() {
+    for code in [225, 226, 1260, 4551] {
+        let error = anyhow::Error::from(std::io::Error::from_raw_os_error(code)).context("verifying installation");
+        assert!(stop_install(&error));
+    }
+    assert!(!stop_install(&anyhow::anyhow!("incorrect length")));
+}
 const CERT_EXPIRED: [&str; 2] = ["-2146762495", "-2146893016"];
 const CERT_UNTRUSTED: [&str; 2] = ["-2146762487", "-2146893019"];
 
@@ -92,7 +108,7 @@ pub(super) fn message(reason: Reason) -> &'static str {
         Reason::DiskFull => "There isn’t enough free space on your Windows drive.\n\nFree up about 1 GB and try again.",
         Reason::Blocked => "Windows or your antivirus blocked or removed a Gore Client file.\n\nOpen Windows Security, then Protection history, and look for gore.exe. If you use another antivirus, check its history.",
         Reason::SmartAppControl => "Smart App Control in Windows blocked Gore Client.\n\nIt blocks apps that aren’t code-signed, and Gore Client isn’t signed yet.",
-        Reason::Folder => "Gore Client can’t use its folder:\n%LOCALAPPDATA%\\GoreClient-Friends\n\nCheck that the folder isn’t read-only and wasn’t moved to another drive.",
+        Reason::Folder => "Gore Client can’t use its folder:\n%USERPROFILE%\\.goreclient\n\nCheck that the folder isn’t read-only and wasn’t moved to another drive.",
         Reason::Clock => "Your PC’s date or time looks wrong, so the secure connection was refused.\n\nTurn on “Set time automatically” in Windows Settings and try again.",
         Reason::Intercepted => "Something is getting in the way of the secure connection to our update server.\n\nThis is usually an antivirus that scans web traffic, a VPN, or a school or work network.",
         Reason::Offline => "Gore Client couldn’t reach its update server.\n\nCheck your internet connection. If you use a VPN, or a school or work network, try without it.",

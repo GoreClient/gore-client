@@ -21,9 +21,10 @@ const MODULE_PINS: &str = include_str!("../performance-modules-friends.json");
 #[cfg(not(feature = "gore-friends-managed"))]
 const MODULE_PINS: &str = include_str!("../performance-modules.json");
 
-/// The Vulkan engine, for both versions. It lies in the launcher so that the published file list stays as it is.
+/// The Vulkan engine, for both versions: see `game_files`.
 pub(crate) const VULKAN_NAME: &str = "gore-vulkan.jar";
-pub(crate) const VULKAN: &[u8] = include_bytes!("../vulkan/gore-vulkan.jar");
+#[cfg(test)]
+const VULKAN: &[u8] = include_bytes!("../vulkan/gore-vulkan.jar");
 
 /// Vulkan unless the player has chosen OpenGL in the game's video settings. The renderer asks for these before any mod
 /// runs, so they have to come from here. Where Vulkan does not start, the engine goes back to OpenGL by itself.
