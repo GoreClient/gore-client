@@ -1,6 +1,10 @@
 # Code signing policy
 
-Gore Client does not have a Windows code signing certificate yet. This page says how releases are made and checked today. When there is a certificate, it will be named here.
+Gore Client does not have a Windows code signing certificate yet. We are applying to [SignPath Foundation](https://signpath.org), which signs open source projects for free. If they accept us, releases will be signed like this:
+
+> Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+
+Until this page says otherwise, the downloads are not signed and Windows may show an unknown publisher.
 
 ## Releases
 
@@ -20,22 +24,17 @@ Code from other people is read by the reviewer before it goes in. Every release 
 
 ## Privacy
 
-Gore Client connects to:
+The full [privacy policy](https://goreclient.com/privacy) lists everything Gore Client sends, who can see it, how long it is kept and how to turn it off. Your Microsoft sign-in is never sent to our services.
 
-- **Microsoft, Xbox and Minecraft** to sign you in and to download the game.
-- **Fabric, OrnitheMC, Legacy Fabric and Modrinth** for libraries and mods.
-- **texturepacks.gg** when you browse packs online, see [their privacy page](https://texturepacks.gg/privacy).
-- **updates.goreclient.com** for updates.
-- **Our cape service** (hosted by Supabase). It gets your Minecraft account ID, your cape, and scrambled codes for the server you are on and the players near you, so that others can see your cape. It does not get the server's address.
-- **Our party service** (party.goreclient.com), if the party mod is on and you use parties or allow invites. It gets your account ID and name. In a party it also passes your party chat, pings and position to the members.
-- **Our live cape list** (also party.goreclient.com) while you are on a server. It gets your account ID, your cape and a scrambled code for the server, so that Gore players there see each other's capes at once. It is not stored.
-- **Support info** (also party.goreclient.com), once each time you start the game. It gets your Minecraft name and ID, game version, mods, video settings, PC specs (graphics card, processor, memory, Windows, screen) and your last crash report if there is one. Only Gore staff can see it. Your IP address is not saved, and it is deleted 30 days after you last played. The game tells you before it sends anything. You can turn it off in Right Shift, Controls, which also deletes it.
-- **OptiFine's cape server** (s.optifine.net). It gets the names of the players you see, and your own, to load their OptiFine capes. The connection is not encrypted, because their server does not offer it. You can turn this off with the OptiFine capes mod.
-- **Discord** on your own PC, to show your status. You can turn this off.
-- The Minecraft servers you join.
+Gore Client also connects to services by others, which have their own privacy policies:
 
-Your sign-in is never sent to our services.
+- [Microsoft, Xbox and Minecraft](https://privacy.microsoft.com/privacystatement) to sign you in and to download the game
+- [Modrinth](https://modrinth.com/legal/privacy), Fabric, OrnitheMC, Legacy Fabric and [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) for libraries, mods and Java
+- [texturepacks.gg](https://texturepacks.gg/privacy) when you browse packs online
+- OptiFine's cape server, to show OptiFine capes. You can turn this off
+- [Discord](https://discord.com/privacy) on your own PC, to show your status. You can turn this off
+- The Minecraft servers you join
 
 ## Removing Gore Client
 
-There is no installer. Delete `GoreClient.exe` and the folder `%LOCALAPPDATA%\GoreClient-Friends`. That folder also holds your worlds, screenshots, packs and settings, so copy what you want to keep first.
+There is no installer. Delete `GoreClient.exe` and the folder `%LOCALAPPDATA%\GoreClient-Friends`. From version 0.1.41 on, the folder is `%USERPROFILE%\.goreclient`. It also holds your worlds, screenshots, packs and settings, so copy what you want to keep first.

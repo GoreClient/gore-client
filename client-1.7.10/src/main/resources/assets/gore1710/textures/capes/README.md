@@ -1,6 +1,6 @@
 # Cape pictures
 
-`coach.png` is not under the GPL. It is a picture by the owner of Gore Client, all rights reserved. You may use it only as part of an unchanged Gore Client.
+`coach.png` is a screenshot of a chat between 129 (the owner of Gore Client) and Hannah. It is under the GPL-3.0, with permission from both.
 
 The other pictures in this folder are part of Gore Client and are under the GPL-3.0, like the code.
 

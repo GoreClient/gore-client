@@ -68,7 +68,7 @@ The launcher checks each jar against a fixed SHA-256. If you use your own build 
 
 ## Not included
 
-- The pictures of four capes (Ketchup, Freewave, Grapes, Bleood). They use other people's photos. The Coach picture is here but is not under the GPL, see the readme in the `capes` folders.
+- The pictures of four capes (Ketchup, Freewave, Grapes, Bleood). They use other people's photos. The Coach picture is here and is under the GPL-3.0, like the code.
 - Minecraft. You need your own copy.
 - The signing key and the online services behind capes and parties.
 
