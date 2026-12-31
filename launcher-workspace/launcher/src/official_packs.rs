@@ -14,6 +14,7 @@ pub(crate) fn built_in_for(line: crate::user_mods::GameLine) -> bool {
     BUILT_IN && line == crate::user_mods::GameLine::Ornithe189
 }
 #[cfg(feature = "gore-built-in-packs")]
+#[cfg(test)]
 const EMBEDDED_PACKS: &[u8] = include_bytes!("../vendor/packs-1.2.0+ornithe-1.8.9.jar");
 const OSL: &str = "ornithe-standard-libraries-0.22.2.jar";
 const OSL_BYTES: u64 = 5_386_281;
@@ -100,7 +101,7 @@ fn write_managed(path: &Path, data: &[u8], expected: &str) -> Result<File> {
 
 #[cfg(feature = "gore-built-in-packs")]
 pub(crate) fn stage_bundled(data: &Path, bundle: &Path, extra: &mut Vec<PathBuf>) -> Result<BundledPacks> {
-    let bytes = verified_bytes(EMBEDDED_PACKS).context("Built-in Packs failed its pinned publisher verification")?;
+    let bytes = verified_bytes(crate::game_files::PACKS.read()?).context("Built-in Packs failed its pinned publisher verification")?;
     safe_dir(data)?;
     ensure_osl(bundle, extra)?;
     let original_osl = bundle.join("performance").join("modules").join(OSL);

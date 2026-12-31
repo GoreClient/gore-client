@@ -7,7 +7,13 @@ use std::{
 /// A Java supplied with --java. Every 1.8.9 route runs on Java 25.
 pub fn custom(java: &Path) -> Result<PathBuf> {
     let java = dunce::canonicalize(java).context("locate the supplied Java executable")?;
-    let output = Command::new(&java)
+    let mut command = Command::new(&java);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let output = command
         .arg("-version")
         .output()
         .with_context(|| format!("run {}", java.display()))?;

@@ -23,7 +23,7 @@ use formats::{Options, Props};
 
 const STATE: &str = "gore-shared-settings-v2.json";
 const BACKUPS: &str = "gore-settings-before-sharing";
-const GAMES: [&str; 2] = [
+pub(crate) const GAMES: [&str; 2] = [
     "instances/gore",
     "gore-1710-performance-018-v1/home/Desktop/gore-client-1710/runtime/instances/gore-1710/game",
 ];
@@ -54,6 +54,8 @@ enum File {
     Sprint,
     Visibility,
     Support,
+    Online,
+    Count,
     Cape(String),
     Waypoints,
     Servers,
@@ -71,6 +73,8 @@ impl File {
             // Both versions write this one here.
             Visibility => "config/gore-cosmetics-visibility.txt".into(),
             Support => "config/gore-support.txt".into(),
+            Online => "config/gore-online.txt".into(),
+            Count => "config/gore-count.txt".into(),
             Performance if edition == MODERN => "gore-performance.properties".into(),
             Performance => "config/gore-1710/performance.properties".into(),
             Studio => gore("gore-studio.properties", "studio.properties"),
@@ -368,7 +372,7 @@ fn valid(key: &str, v: &str) -> bool {
             b.len() >= 2 && matches!(b[0], b'0'..=b'2') && matches!(b[1], b'0' | b'1') && typed_rule(&r[2..])
         }),
         "k" => pack_list(v).is_some(),
-        "t" if name == "sprint" => matches!(v, "on" | "off"),
+        "t" if matches!(name, "sprint" | "online" | "count") => matches!(v, "on" | "off"),
         "t" if name.starts_with("cape.") => CAPES.contains(&v),
         "t" => !v.is_empty() && v.len() <= 24 && v.starts_with(|c: char| c.is_ascii_lowercase())
             && v.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-')),
@@ -452,6 +456,8 @@ fn home(edition: usize, key: &str) -> File {
         "t" if name == "sprint" => Sprint,
         "t" if name == "visibility" => Visibility,
         "t" if name == "support" => Support,
+        "t" if name == "online" => Online,
+        "t" if name == "count" => Count,
         "t" => Cape(name.trim_start_matches("cape.").into()),
         _ if name == "servers" => Servers,
         _ if name == "blocked" => Blocked,
@@ -531,7 +537,7 @@ fn capes(game: &Path, edition: usize) -> Vec<String> {
     found
 }
 fn all_files(capes: &BTreeSet<String>) -> Vec<File> {
-    let mut all = vec![Options, Studio, Hud, Performance, Filters, Sprint, Visibility, Support, Waypoints, Servers, Blocked, Marked];
+    let mut all = vec![Options, Studio, Hud, Performance, Filters, Sprint, Visibility, Support, Online, Count, Waypoints, Servers, Blocked, Marked];
     all.extend((1..=4).map(Packs));
     all.extend(capes.iter().cloned().map(Cape));
     all
@@ -584,7 +590,7 @@ impl Side {
                 ensure!(formats::players(&raw, file.players().unwrap_or(0)).is_some(), "damaged player list");
                 Doc::Raw(raw.clone())
             }
-            Sprint | Visibility | Support | Cape(_) => Doc::Raw(raw.clone()),
+            Sprint | Visibility | Support | Online | Count | Cape(_) => Doc::Raw(raw.clone()),
         };
         Ok(Some(Found { raw: own.then_some(raw), doc, changed }))
     }
@@ -712,6 +718,8 @@ impl Side {
                 Sprint => found.push(("t.sprint".into(), word())),
                 Visibility => found.push(("t.visibility".into(), word())),
                 Support => found.push(("t.support".into(), word())),
+                Online => found.push(("t.online".into(), word())),
+                Count => found.push(("t.count".into(), word())),
                 Cape(id) => found.push((format!("t.cape.{id}"), word())),
                 Waypoints => found.push(("x.waypoints".into(), Some(hash(bytes)))),
                 Servers => found.push(("x.servers".into(), Some(hash(bytes)))),

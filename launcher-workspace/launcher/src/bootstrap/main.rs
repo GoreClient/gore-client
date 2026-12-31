@@ -15,6 +15,8 @@ mod ui;
 #[cfg(feature = "gore-local-preview")]
 mod offline_preview;
 mod pilot;
+#[path = "../home.rs"]
+mod home;
 
 use anyhow::{Context, Result, bail, ensure};
 use reqwest::{StatusCode, Url, blocking::Client, redirect::Policy};
@@ -71,11 +73,11 @@ fn route(url: &Url) -> Result<Url> {
     Ok(match env::var("GORE_QA_ORIGIN") { Ok(origin) => Url::parse(&format!("{origin}{}", url.path()))?, Err(_) => url.clone() })
 }
 /// Held with no window to show means the last one is still closing: give it a few more seconds.
-fn open_cache(profile: &pilot::Root, check: &impl Fn() -> Result<()>) -> Result<Cache> {
+fn open_cache(data: &Path, check: &impl Fn() -> Result<()>) -> Result<Cache> {
     let start = Instant::now();
     loop {
         check()?;
-        match Cache::open(profile) {
+        match Cache::open(data) {
             Err(error) if reason::of(&error) == reason::Reason::AlreadyOpen
                 && start.elapsed() < Duration::from_secs(6) && !already_open::on_screen() => {}
             other => return other,
@@ -97,6 +99,8 @@ fn version_slot(cache: &Cache, offered: &Offer, client: Option<&Client>,
         Ok(None) => {}
         Err(error) => {
             check()?;
+            // Treat a security decision as final, never as a damaged package.
+            if reason::stop_install(&error) { return Err(error); }
             log::note(&format!("installed {} is damaged: {error:#}", offered.manifest.version));
             emit("Repairing Gore Client", "Replacing damaged files");
             if let Some(slot) = cache.repair(&offered.manifest, check, emit)? {
@@ -110,11 +114,12 @@ fn version_slot(cache: &Cache, offered: &Offer, client: Option<&Client>,
     let client = client.context(NoCopy)?;
     let url = route(&offered.remote)?;
     // Only bytes that arrived in full but are not the signed ones are worth fetching again from the start.
-    let slot = twice(|error| reason::of(error) == reason::Reason::Download && !error.chain().any(|e|
+    let deadline = Instant::now() + archive::TOTAL_LIMIT;
+    let slot = twice(|error| Instant::now() < deadline && reason::of(error) == reason::Reason::Download && !error.chain().any(|e|
         e.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::ConnectionAborted)), || {
         check()?;
         emit("Downloading update", "Connecting to the download server");
-        let archive = archive::Archive::open(client, url.clone(), offered.manifest.bytes, check)?;
+        let archive = archive::Archive::open(client, url.clone(), offered.manifest.bytes, check, deadline)?;
         let reader = ui::Transfer::new(archive, offered.manifest.bytes, send);
         cache.stage_with_status(&offered.manifest, reader, check, emit)
     })?;
@@ -202,9 +207,11 @@ fn supervise(trust: Trust, cancelled: Arc<AtomicBool>, send: impl Fn(ui::Status)
         Ok(())
     };
     check()?;
-    log::begin(&trust.profile.name());
+    let (data, moved) = staging::data_folder(&trust.profile).context(staging::Trouble::Folder)?;
+    log::begin(&data);
     log::note(concat!("GoreClient ", env!("CARGO_PKG_VERSION"), " started"));
-    let cache = open_cache(&trust.profile, &check)?;
+    if let Some(moved) = moved { log::note(&moved); }
+    let cache = open_cache(&data, &check)?;
     // Losing this small file must not lock the player out: without it this is simply a first start.
     let previous = cache.last_active().and_then(|raw| raw.map(|raw| trust.accept(raw)).transpose()).unwrap_or_else(|error| {
         log::note(&format!("the record of the last version is unusable: {error:#}"));
@@ -261,6 +268,9 @@ fn supervise(trust: Trust, cancelled: Arc<AtomicBool>, send: impl Fn(ui::Status)
     let Some(last) = previous else {
         return Err(first_error.unwrap_or_else(|| NoCopy.into()));
     };
+    if first_error.as_ref().is_some_and(reason::stop_install) {
+        return Err(first_error.unwrap());
+    }
     if let Some(error) = &first_error {
         log::note(&format!("update skipped, trying {} instead: {error:#}", last.manifest.version));
         send(ui::Status::Step("Update unavailable", "Checking your last verified copy"));

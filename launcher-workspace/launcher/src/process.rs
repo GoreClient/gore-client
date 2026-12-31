@@ -76,6 +76,11 @@ pub fn run(
     let logging = natives.join("logging.xml");
     fs::write(&logging, include_bytes!("../logging.xml"))?;
     let mut command = Command::new(java);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: the game has its own window
+    }
     command.arg(concat!("-Dgore.release=", env!("CARGO_PKG_VERSION"))); // shown on the main menu
     if account_root.is_some() { command.arg("-Dgore.liveAccounts=true"); }
     command

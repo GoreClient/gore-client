@@ -84,7 +84,11 @@ struct Launcher {
     supervised: bool,
     #[cfg(all(feature = "gore-bootstrap-owner-release", feature = "gore-future-1710"))]
     recheck: update_card::Card,
-    startup_tab: bool,
+    /// The page of the settings: 0 game, 1 startup, 2 privacy.
+    tab: u8,
+    privacy: crate::privacy::Choice,
+    /// The privacy question is still open.
+    ask: bool,
     prefs: Selection,
     scene: slide::Scene,
     icons_tex: TextureHandle,
@@ -256,7 +260,9 @@ impl Launcher {
             script: native_demo::Script::from_env(),
             #[cfg(all(feature = "gore-bootstrap-owner-release", feature = "gore-future-1710"))]
             recheck: update_card::Card::default(),
-            startup_tab: false,
+            tab: 0,
+            privacy: crate::privacy::load(&data),
+            ask: !crate::privacy::asked(&data),
             prefs: Selection::load(&data).checked(),
             face: skin_face::Slot::initial(&data),
             console: ConsoleWindow::new(&data),
@@ -337,7 +343,7 @@ impl Launcher {
         }
     }
     fn play(&mut self, server: Option<quick_join::Server>) {
-        if !self.idle() {
+        if !self.idle() || self.ask {
             return;
         }
         #[cfg(feature = "gore-ui-demo")]
@@ -865,13 +871,18 @@ impl Launcher {
     fn settings(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 22.;
-            for (startup, label) in [(false, "Game"), (true, "Startup")] {
-                if tab(ui, self.startup_tab == startup, label).clicked() {
-                    self.startup_tab = startup;
+            for (page, label) in [(0, "Game"), (1, "Startup"), (2, "Privacy")] {
+                if tab(ui, self.tab == page, label).clicked() {
+                    self.tab = page;
+                    // The game may have changed them since.
+                    self.privacy = crate::privacy::load(&self.data);
                 }
             }
         });
         ui.add_space(9.);
+        if self.tab == 2 {
+            return self.privacy_page(ui);
+        }
         ScrollArea::vertical().show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 48.;
             ui.columns(2, |cols| {
@@ -879,7 +890,7 @@ impl Launcher {
                     col.spacing_mut().item_spacing.x = 9.;
                     col.spacing_mut().item_spacing.y = 9.;
                 }
-                if self.startup_tab {
+                if self.tab == 1 {
                     let enabled = self.choice == GameVersion::Gore189 && self.launch.is_none();
                     for (i, ui) in cols.iter_mut().enumerate() {
                         ui.heading(if i == 0 { "Renderer" } else { "Performance" });
@@ -955,6 +966,68 @@ impl Launcher {
         // Every change is kept at once; a slider is kept when it is let go.
         if !ui.input(|i| i.pointer.any_down()) {
             self.keep_settings();
+        }
+    }
+    fn privacy_page(&mut self, ui: &mut Ui) {
+        let was = self.privacy;
+        ScrollArea::vertical().show(ui, |ui| {
+            ui.set_max_width(620.);
+            privacy_switches(ui, &mut self.privacy);
+            ui.add_space(6.);
+            ui.label(RichText::new("Changes count from the next time you start the game.").color(SOFT));
+            if button(ui, "Read the privacy policy", false).clicked() {
+                self.open_policy();
+            }
+        });
+        if self.privacy != was && crate::privacy::save(&self.data, self.privacy).is_err() {
+            self.privacy = was;
+            self.status = "Could not save your privacy settings.".into();
+        }
+    }
+    fn open_policy(&mut self) {
+        if webbrowser::open(crate::privacy::POLICY).is_err() {
+            self.status = "Could not open goreclient.com/privacy.".into();
+        }
+    }
+    /// Asked once, before the first game. There is no way around it other than an answer.
+    fn ask_privacy(&mut self, ctx: &Context) {
+        if !self.ask {
+            return;
+        }
+        let (mut done, mut read) = (false, false);
+        Modal::new(Id::new("privacy"))
+            .backdrop_color(Color32::from_black_alpha(190))
+            .frame(Frame::new().inner_margin(24).fill(Color32::from_rgb(13, 5, 6)))
+            .show(ctx, |ui| {
+                ui.set_width(560.);
+                ui.label(RichText::new("Your privacy").font(head(32.)));
+                ui.label(RichText::new("Some features send something to us. Turn off what you don't want. Your Microsoft sign-in is never sent to us.").color(SOFT));
+                ui.add_space(8.);
+                privacy_switches(ui, &mut self.privacy);
+                ui.add_space(4.);
+                ui.label(RichText::new("You can change this later in Settings, Privacy.").color(SOFT));
+                ui.add_space(4.);
+                ui.horizontal(|ui| {
+                    done = button(ui, "Continue", true).clicked();
+                    read = button(ui, "Read the privacy policy", false).clicked();
+                });
+                if !self.status.is_empty() {
+                    ui.label(&self.status);
+                }
+                let r = ui.min_rect().expand(24.);
+                ui.painter().with_clip_rect(r).rect_filled(Rect::from_min_max(pos2(r.left(), r.bottom() - 3.), r.max), 0, RED);
+            });
+        if read {
+            self.open_policy();
+        }
+        if done {
+            match crate::privacy::save(&self.data, self.privacy) {
+                Ok(()) => {
+                    self.ask = false;
+                    self.status.clear();
+                }
+                Err(_) => self.status = "Could not save your choice. Check that your disk isn't full.".into(),
+            }
         }
     }
     /// The settings in one line, to see if anything changed.
@@ -1061,6 +1134,19 @@ impl Launcher {
         }
     }
 }
+fn privacy_switches(ui: &mut Ui, choice: &mut crate::privacy::Choice) {
+    for (on, name, about) in [
+        (&mut choice.online, "Online capes and badges", "Other Gore players on your server see your cape and that you use Gore. You also see theirs."),
+        (&mut choice.count, "Player count", "Counts you on goreclient.com/stats, without your name."),
+        (&mut choice.support, "Support info", "Lets Gore staff see your Minecraft name, version, mods, PC specs and last crash when you need help."),
+    ] {
+        switch(ui, on, name);
+        Frame::new().outer_margin(Margin { left: 30, ..Default::default() }).show(ui, |ui| {
+            ui.add(Label::new(RichText::new(about).size(15.).color(SOFT)).wrap());
+        });
+        ui.add_space(8.);
+    }
+}
 fn mod_row(
     ui: &mut Ui,
     action: &str,
@@ -1128,7 +1214,7 @@ fn mod_row(
 
 /// The launcher that is really installed for this profile, if any.
 fn installed_release(data: &Path) -> Option<PathBuf> {
-    let store = data.join("updates/gore-bootstrap-v2-vendor-jbr-pylon-no-lighting");
+    let store = if crate::home::is_home(data) { crate::home::store(data) } else { data.join("updates/gore-bootstrap-v2-vendor-jbr-pylon-no-lighting") };
     let active: serde_json::Value = serde_json::from_reader(File::open(store.join("active.json")).ok()?.take(1 << 20)).ok()?;
     let version = active["version"].as_str().filter(|v| v.bytes().all(|b| b.is_ascii_digit() || b == b'.'))?;
     let exe = store.join("releases").join(version).join("app/gore.exe");
@@ -1184,6 +1270,7 @@ pub fn run(executable: &Path, data: &Path, jar: &Path, supervised: bool) -> Resu
                 }
                 crate::bootstrap_protocol::child_ready(env!("CARGO_PKG_VERSION"))?;
             }
+            #[cfg(not(feature = "gore-bootstrap-owner-release"))] // the released launcher has no text window
             unsafe {
                 windows_sys::Win32::System::Console::FreeConsole();
             }

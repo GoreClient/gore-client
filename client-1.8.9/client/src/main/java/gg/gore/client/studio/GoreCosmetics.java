@@ -18,11 +18,7 @@ public final class GoreCosmetics {
         EMBER("ember", "Ember", GoreBundledTexture.EMBER),
         ASH("ash", "Ash", GoreBundledTexture.ASH),
         CLASSIC("classic", "Classic", GoreBundledTexture.CLASSIC),
-        KETCHUP("ketchup", "Ketchup", GoreBundledTexture.KETCHUP),
-        COACH("coach", "Coach", GoreBundledTexture.COACH),
-        FREEWAVE("freewave", "Freewave", GoreBundledTexture.FREEWAVE),
-        GRAPES("grapes", "Grapes", GoreBundledTexture.GRAPES),
-        BLEOOD("bleood", "Bleood", GoreBundledTexture.BLEOOD);
+        COACH("coach", "Coach", GoreBundledTexture.COACH);
 
         private final String key;
         public final String label;
@@ -41,7 +37,7 @@ public final class GoreCosmetics {
 
     public static Cape[] wardrobe() {
         // The picture capes are left out of a build made without their files.
-        return java.util.Arrays.stream(Cape.values()).filter(cape -> cape.ordinal() < Cape.KETCHUP.ordinal()
+        return java.util.Arrays.stream(Cape.values()).filter(cape -> cape.ordinal() < Cape.COACH.ordinal()
             || GoreCosmetics.class.getResource("/assets/gore/textures/capes/" + cape.key + ".png") != null).toArray(Cape[]::new);
     }
 

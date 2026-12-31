@@ -2,7 +2,7 @@
 
 A free Minecraft client for 1.8.9 and 1.7.10, built for FPS. It's in beta, so expect some bugs. You can report them here or in the [Discord](https://discord.gg/gsPv4pDJqt). Website: [goreclient.com](https://goreclient.com)
 
-This repository holds the source of what players run, version 0.1.40. The renderer has its own repository: **[Velox](https://github.com/GoreClient/velox)**. It is also linked here as the `velox` folder.
+This branch holds the next version, 0.1.41, which is not released yet. What players run now is on the `main` branch. The renderer has its own repository: **[Velox](https://github.com/GoreClient/velox)**. It is also linked here as the `velox` folder.
 
 ## Download
 
@@ -43,34 +43,28 @@ The jars land in `build/libs`.
 
 You need the Rust version named in `launcher-workspace/rust-toolchain.toml`, the `x86_64-pc-windows-gnullvm` target and LLVM-MinGW. `launcher/build.rs` says which variables must point at it.
 
-The launcher carries the finished jars inside it, and they are not stored in this repository. Put these in place first:
-
-| File, inside `launcher-workspace` | Where it comes from |
-| --- | --- |
-| `gore-client.jar` | `client-1.8.9` |
-| `launcher/gore-client-1710.jar` | `client-1.7.10` |
-| `launcher/1710-preview/celeritas-stage04.jar` | Velox for 1.7.10 |
-| `launcher/1710-preview/pylon-abi-stage04.jar` | the released launcher |
-| `launcher/vulkan/gore-vulkan.jar` | the `vulkan` folder of Velox |
-| `launcher/vendor/packs-1.2.0+ornithe-1.8.9.jar` | [Packs](https://github.com/TexturePacksDev/packs-mod) (MIT) |
+The game files are not inside the launcher. It downloads them and checks each one against a fixed SHA-256 from `launcher/src/game_files_list.rs`, so nothing has to be put in place first. The updater and the launcher both need `RUSTFLAGS` set to `-C target-feature=+crt-static`.
 
 ```
 cargo build --release --locked --target x86_64-pc-windows-gnullvm --bin gore --features gore-bootstrap-owner-release,gore-built-in-packs,gore-1710-celeritas-preview,gore-public-cosmetics-rollout
 ```
 
-The updater, `GoreClient.exe`, needs `RUSTFLAGS` set to `-C target-feature=+crt-static`:
+The updater, `GoreClient.exe`:
 
 ```
 cargo build --release --locked --target x86_64-pc-windows-gnullvm --bin GoreClient --features gore-bootstrap-owner-release
 ```
 
-The launcher checks each jar against a fixed SHA-256. If you use your own build of a jar, change its hash in the launcher source too. Updates are signed with a private key that is not here, so your own build does not replace an installed Gore Client.
+If you use your own build of a jar, change its hash in the launcher source too. Updates are signed with a private key that is not here, so your own build does not replace an installed Gore Client.
 
 ## Not included
 
-- The pictures of four capes (Ketchup, Freewave, Grapes, Bleood). They use other people's photos. The Coach picture is here and is under the GPL-3.0, like the code.
 - Minecraft. You need your own copy.
 - The signing key and the online services behind capes and parties.
+
+## Automatic builds
+
+GitHub Actions builds the clients, the launcher and the updater from this source on every push. See [the workflow](.github/workflows/build.yml). These builds are for checking the source. The download for players is on [goreclient.com](https://goreclient.com).
 
 ## License
 

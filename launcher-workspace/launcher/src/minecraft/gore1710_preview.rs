@@ -40,8 +40,8 @@ impl Preview {
     pub(super) fn verify(verified_bundle: &Path, pylon: &crate::vendor_pylon::Lease) -> Result<Self> {
         ensure!(crate::vendor_pylon::JAR_NAME == PYLON.0 && crate::vendor_pylon::JAR_SHA256 == PYLON.1,
             "legacy renderer Pylon pin differs from official vendor pin");
-        let renderer = include_bytes!("../../1710-preview/celeritas-stage04.jar");
-        let bridge = include_bytes!("../../1710-preview/pylon-abi-stage04.jar");
+        let renderer = crate::game_files::RENDERER_1710.read()?;
+        let bridge = crate::game_files::BRIDGE_1710.read()?;
         ensure!(renderer.len()==RENDERER.2 && hash(renderer)==RENDERER.1
             && bridge.len()==BRIDGE.2 && hash(bridge)==BRIDGE.1, "unreviewed embedded 1.7.10 renderer");
         let mut runtime = Vec::with_capacity(PYLON.2);
@@ -67,13 +67,14 @@ struct Mod<'a> { name: &'static str, digest: &'a str, bytes: &'a [u8] }
 pub(super) fn roster(
     folder: &Path, preview: &Preview, legacy: &[u8], legacy_pin: &str,
 ) -> Result<Vec<File>> {
-    let vulkan = hash(crate::performance::VULKAN); // part of this signed program, like the two before it
+    let engine = crate::game_files::VULKAN.read()?;
+    let vulkan = hash(engine);
     commit_roster(folder, &[
         Mod { name: "gore-client-1710.jar", digest: legacy_pin, bytes: legacy },
         Mod { name: PYLON.0, digest: PYLON.1, bytes: &preview.pylon },
         Mod { name: BRIDGE.0, digest: BRIDGE.1, bytes: preview.bridge },
         Mod { name: RENDERER.0, digest: RENDERER.1, bytes: preview.renderer },
-        Mod { name: crate::performance::VULKAN_NAME, digest: &vulkan, bytes: crate::performance::VULKAN },
+        Mod { name: crate::performance::VULKAN_NAME, digest: &vulkan, bytes: engine },
     ])
 }
 

@@ -9,16 +9,15 @@ use std::{
 };
 use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE};
 
-pub(super) const SHOWN: &str = "%LOCALAPPDATA%\\GoreClient-Friends\\updater-log.txt";
+pub(super) const SHOWN: &str = "%USERPROFILE%\\.goreclient\\updater-log.txt";
 const LIMIT: u64 = 64 * 1024;
 struct Log { file: File, hide: Vec<(String, &'static str)> }
 static LOG: Mutex<Option<Log>> = Mutex::new(None);
 
 /// Best effort: a start never fails because its log could not be written.
-pub(super) fn begin(profile: &str) {
+pub(super) fn begin(folder: &std::path::Path) {
     let Ok(local) = crate::staging::local_app_data() else { return };
-    let folder = local.join(profile);
-    if std::fs::create_dir_all(&folder).is_err() { return; }
+    if std::fs::create_dir_all(folder).is_err() { return; }
     let path = folder.join("updater-log.txt");
     let open = |fresh: bool| OpenOptions::new().append(!fresh).write(true).truncate(fresh).create(true)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(&path);

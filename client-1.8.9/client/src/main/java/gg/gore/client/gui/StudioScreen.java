@@ -1271,6 +1271,10 @@ public final class StudioScreen extends IronScreen {
             list.add(toggle("calm","Reduce motion","",StudioConfig.reducedMotion,()->{StudioConfig.reducedMotion=!StudioConfig.reducedMotion;StudioConfig.save();}));
             list.add(toggle("discord","Discord activity",DiscordPresence.supported()?"Shows only that you play Gore Client.":"Does not work on this computer.",
                 StudioConfig.discordPresence,()->{StudioConfig.setDiscordPresence(!StudioConfig.discordPresence);StudioConfig.save();}));
+            list.add(toggle("online","Online capes and badges","Other Gore players see your cape and that you use Gore. You also see theirs.",
+                gg.gore.client.studio.Privacy.online(),()->{if(!gg.gore.client.studio.Privacy.online(!gg.gore.client.studio.Privacy.online()))say("Could not save this. It counts until you close the game.");}));
+            list.add(toggle("count","Player count","Counts you on goreclient.com/stats, without your name.",
+                gg.gore.client.studio.Privacy.counted(),()->{if(!gg.gore.client.studio.Privacy.counted(!gg.gore.client.studio.Privacy.counted()))say("Could not save this. It counts until you close the game.");}));
             list.add(toggle("support","Support info","Lets Gore staff see your version, PC specs and last crash to help you. Off also deletes it.",
                 gg.gore.client.party.SupportInfo.on(),()->{if(!gg.gore.client.party.SupportInfo.choose(!gg.gore.client.party.SupportInfo.on()))say("Could not save this. It counts until you close the game.");}));
             if(wh>=740){keyboard(x+(1200-1140)/2f,y+4);y+=334;}

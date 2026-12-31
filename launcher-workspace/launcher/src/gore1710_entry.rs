@@ -52,7 +52,6 @@ pub(crate) fn dispatch(executable: &Path, data: &Path, request: &Request) -> Res
     // Match the original launcher/auth lock protocol, including account mutations.
     global_lock.try_lock().context("another Gore Client process is using this data directory")?;
     crate::housekeeping::start(root);
-    // Embedding preserves the deployed 32-entry layout. The signed launcher covers this JAR.
     #[cfg(feature = "gore-1710-stage04-private-qa")]
     let qa_licensed_session = {
         let provider = auth::OnlineAuth::configure(auth::ProviderKind::Legacy, auth::SignInUi::Auto)?
@@ -60,7 +59,7 @@ pub(crate) fn dispatch(executable: &Path, data: &Path, request: &Request) -> Res
         provider.cached_game_for_mods(root, &request.account)
             .map_err(|_| anyhow::anyhow!("No valid saved licensed account in this private profile; QA stopped without refreshing or signing in."))?
     };
-    let embedded = include_bytes!("../gore-client-1710.jar");
+    let embedded = crate::game_files::CLIENT_1710.read()?;
     let client = gore1710::vendor_http()?;
     #[cfg(feature = "gore-1710-celeritas-preview")]
     let (bundle, pylon) = if performance {
@@ -111,6 +110,8 @@ pub(crate) fn dispatch(executable: &Path, data: &Path, request: &Request) -> Res
     // The same settings everywhere: both versions, with and without the player's mods.
     #[cfg(not(feature = "gore-1710-stage04-private-qa"))]
     crate::shared_options::before_play(root, &install.game, crate::shared_options::Edition::Legacy);
+    #[cfg(not(feature = "gore-1710-stage04-private-qa"))]
+    crate::privacy::before_play(root, &install.game);
     #[cfg(feature = "gore-1710-stage04-private-qa")]
     gore1710::prepare_1710_qa_options(&install.game)?;
     let result = process::run_1710(&java.java(), &install, &session, performance, request.memory_mib, (!request.trust_custom_mods).then_some(root.as_path()), request.join.as_deref());

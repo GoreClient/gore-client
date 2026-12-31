@@ -12,9 +12,9 @@ use std::{
 };
 
 const NAME: &str = "GoreClient.exe";
-pub(crate) const SHA256: &str = "bc1e6cccb0cbab428ea8b2d347862dd2795288c15b4ef67e648a43c8633743f5";
-pub(crate) const BYTES: u64 = 3180544;
-const URL: &str = "https://updates.goreclient.com/gore/bootstrap/bc1e6cccb0cbab428ea8b2d347862dd2795288c15b4ef67e648a43c8633743f5/GoreClient.exe";
+pub(crate) const SHA256: &str = "fa6cf636ce86e6047caa7624941c46a72db523139d42824ae4f804e57f28e3ec";
+pub(crate) const BYTES: u64 = 3212800;
+const URL: &str = "https://updates.goreclient.com/gore/bootstrap/fa6cf636ce86e6047caa7624941c46a72db523139d42824ae4f804e57f28e3ec/GoreClient.exe";
 
 /// Best effort and off the UI thread: any failure leaves the current updater untouched.
 pub(crate) fn start(profile: &Path) {
@@ -32,7 +32,8 @@ fn public_profile(profile: &Path) -> bool {
 fn sha(bytes: &[u8]) -> String { format!("{:x}", Sha256::digest(bytes)) }
 
 // The only installed updaters that may be replaced: the ones shipped with 0.1.13 and from 0.1.14 on.
-const PREDECESSORS: [(u64, &str); 2] = [
+const PREDECESSORS: [(u64, &str); 3] = [
+    (3_180_544, "bc1e6cccb0cbab428ea8b2d347862dd2795288c15b4ef67e648a43c8633743f5"),
     (3_063_808, "a2aded625c1214ad551add6efb5a7811ed40e00db903338fb8253c2fde209b94"),
     (3_063_808, "a002e04e55f8985a019819cc69036e5fbfc55e0b0903ebae3aa1809a1c0acf78"),
 ];
@@ -176,7 +177,7 @@ mod tests {
     fn only_exact_predecessor_can_be_retired() {
         for (bytes, known) in PREDECESSORS { assert_eq!(generation(bytes, known), Generation::ReviewedPredecessor(known)); }
         assert_eq!(generation(BYTES, SHA256), Generation::Current);
-        assert_eq!(generation(PREDECESSORS[1].0 + 1, PREDECESSORS[1].1), Generation::Unknown);
+        assert_eq!(generation(PREDECESSORS[0].0 + 1, PREDECESSORS[0].1), Generation::Unknown);
         assert_eq!(generation(BYTES, &sha(b"unrecognized generation")), Generation::Unknown);
     }
 
@@ -184,11 +185,11 @@ mod tests {
     fn the_installed_updater_is_replaced_by_the_pinned_one() -> Result<()> {
         let read = |name: &str| -> Result<Vec<u8>> { Ok(fs::read(std::env::var_os(name).context("fixture")?)?) };
         let (old, new) = (read("GORE_RENAME_QA_GORE_PREVIOUS")?, read("GORE_RENAME_QA_GORE_OUTER")?);
-        assert_eq!(generation(old.len() as u64, &sha(&old)), Generation::ReviewedPredecessor(PREDECESSORS[1].1));
+        assert_eq!(generation(old.len() as u64, &sha(&old)), Generation::ReviewedPredecessor(PREDECESSORS[0].1));
         assert_eq!(generation(new.len() as u64, &sha(&new)), Generation::Current);
         let fixture = tempfile::tempdir_in(std::env::current_dir()?)?;
         let outer = fixture.path().join(NAME);
-        let retired = fixture.path().join(format!("GoreClient.old-{}.exe", PREDECESSORS[1].1));
+        let retired = fixture.path().join(format!("GoreClient.old-{}.exe", PREDECESSORS[0].1));
         fs::write(&outer, b"unknown generation")?;
         assert!(replace_reviewed(&outer, &new).is_err());
         assert_eq!(fs::read(&outer)?, b"unknown generation");

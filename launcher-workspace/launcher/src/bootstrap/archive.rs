@@ -5,25 +5,44 @@ use anyhow::{Result, ensure};
 use reqwest::{StatusCode, Url, blocking::{Client, Response}, header::{CONTENT_RANGE, RANGE}};
 use std::{io::{self, Read}, thread, time::Duration};
 
-/// One connection may take this long; the next one continues. There is no limit on the whole download.
+/// All connections and the signed archive retry share this one budget.
+pub(super) const TOTAL_LIMIT: Duration = Duration::from_secs(3600);
+use std::time::Instant;
+fn remaining(deadline: Instant) -> io::Result<Duration> {
+    let left = deadline.saturating_duration_since(Instant::now());
+    if left.is_zero() {
+        return Err(io::Error::new(io::ErrorKind::TimedOut, "update download time limit reached"));
+    }
+    Ok(left.min(connection()))
+}
+
+#[test]
+fn package_time_limit_is_shared() {
+    assert_eq!(remaining(Instant::now()).unwrap_err().kind(), io::ErrorKind::TimedOut);
+    assert!(remaining(Instant::now() + Duration::from_secs(5)).unwrap() <= Duration::from_secs(5));
+    assert!(remaining(Instant::now() + TOTAL_LIMIT).unwrap() <= connection());
+}
+
+/// Individual connections are also bounded.
 const CONNECTION: Duration = Duration::from_secs(120);
 /// So many lost connections in a row without real progress mean that it will not work now.
 const PATIENCE: u32 = 6;
 const PROGRESS: u64 = 256 * 1024;
 
 pub(super) struct Archive<'a> {
+    deadline: Instant,
     client: &'a Client, url: Url, total: u64, got: u64, since: u64, misses: u32,
     body: Option<Response>, check: &'a dyn Fn() -> Result<()>,
 }
 impl<'a> Archive<'a> {
     /// The first answer is judged here, so that a refusal keeps its own reason.
-    pub fn open(client: &'a Client, url: Url, total: u64, check: &'a dyn Fn() -> Result<()>) -> Result<Self> {
-        let mut archive = Self { client, url, total, got: 0, since: 0, misses: 0, body: None, check };
+    pub fn open(client: &'a Client, url: Url, total: u64, check: &'a dyn Fn() -> Result<()>, deadline: Instant) -> Result<Self> {
+        let mut archive = Self { client, url, total, got: 0, since: 0, misses: 0, body: None, check, deadline };
         archive.body = Some(archive.connect()?);
         Ok(archive)
     }
     fn connect(&self) -> Result<Response> {
-        let mut request = self.client.get(self.url.clone()).timeout(connection());
+        let mut request = self.client.get(self.url.clone()).timeout(remaining(self.deadline)?);
         if self.got > 0 { request = request.header(RANGE, format!("bytes={}-{}", self.got, self.total - 1)); }
         let response = request.send()?;
         let wanted = if self.got > 0 { StatusCode::PARTIAL_CONTENT } else { StatusCode::OK };
@@ -47,7 +66,7 @@ impl<'a> Archive<'a> {
         if self.misses >= PATIENCE { return Err(io::Error::new(io::ErrorKind::ConnectionAborted, "the connection kept dropping")); }
         for _ in 0..self.misses * 4 {
             (self.check)().map_err(io::Error::other)?;
-            thread::sleep(Duration::from_millis(250));
+            thread::sleep(Duration::from_millis(250).min(remaining(self.deadline)?));
         }
         Ok(())
     }
@@ -56,11 +75,13 @@ impl Read for Archive<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if buf.is_empty() { return Ok(0); }
         while self.got < self.total {
+            remaining(self.deadline)?;
             (self.check)().map_err(io::Error::other)?;
             let Some(body) = &mut self.body else {
                 match self.connect() {
                     Ok(body) => self.body = Some(body),
-                    Err(error) => self.lost(format!("{error:#}"))?,
+                    Err(error) if matches!(reason::of(&error), reason::Reason::Offline) => self.lost(format!("{error:#}"))?,
+                    Err(error) => return Err(io::Error::new(io::ErrorKind::ConnectionAborted, error)),
                 }
                 continue;
             };

@@ -18,11 +18,7 @@ public final class GoreCosmetics {
         EMBER("ember", "Ember"),
         ASH("ash", "Ash"),
         CLASSIC("classic", "Classic"),
-        KETCHUP("ketchup", "Ketchup"),
-        COACH("coach", "Coach"),
-        FREEWAVE("freewave", "Freewave"),
-        GRAPES("grapes", "Grapes"),
-        BLEOOD("bleood", "Bleood");
+        COACH("coach", "Coach");
 
         private final String key;
         public String shareKey(){return key;}

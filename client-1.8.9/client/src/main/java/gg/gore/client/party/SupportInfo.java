@@ -47,6 +47,8 @@ public final class SupportInfo {
     /** The notice has to come first. */
     public static boolean asks() { return choice.isEmpty(); }
     public static boolean on() { return choice.equals("on"); }
+    /** Something to send, to delete or still to ask. */
+    public static boolean wanted() { return !choice.equals("off"); }
 
     /** @return false when the choice could not be saved. It counts until the game closes all the same. */
     public static boolean choose(boolean on) {

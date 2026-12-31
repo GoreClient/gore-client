@@ -1284,6 +1284,10 @@ public final class StudioScreen extends IronScreen {
             list.add(toggle("minimalbob","Minimal bobbing","While view bobbing is on",StudioConfig.minimalBob,()->{StudioConfig.minimalBob=!StudioConfig.minimalBob;StudioConfig.save();}));
             list.add(toggle("discord","Discord activity",DiscordPresence.supported()?"Shows only that you play Gore Client.":"Does not work on this computer.",
                 StudioConfig.discordPresence,()->{StudioConfig.setDiscordPresence(!StudioConfig.discordPresence);StudioConfig.save();}));
+            list.add(toggle("online","Online capes and badges","Other Gore players see your cape and that you use Gore. You also see theirs.",
+                dev.goreclient.port1710.studio.Privacy.online(),()->{if(!dev.goreclient.port1710.studio.Privacy.online(!dev.goreclient.port1710.studio.Privacy.online()))say("Could not save this. It counts until you close the game.");}));
+            list.add(toggle("count","Player count","Counts you on goreclient.com/stats, without your name.",
+                dev.goreclient.port1710.studio.Privacy.counted(),()->{if(!dev.goreclient.port1710.studio.Privacy.counted(!dev.goreclient.port1710.studio.Privacy.counted()))say("Could not save this. It counts until you close the game.");}));
             list.add(toggle("support","Support info","Lets Gore staff see your version, PC specs and last crash to help you. Off also deletes it.",
                 dev.goreclient.port1710.party.SupportInfo.on(),()->{if(!dev.goreclient.port1710.party.SupportInfo.choose(!dev.goreclient.port1710.party.SupportInfo.on()))say("Could not save this. It counts until you close the game.");}));
             if(wh>=740){keyboard(x+(1200-1140)/2f,y+4);y+=334;}

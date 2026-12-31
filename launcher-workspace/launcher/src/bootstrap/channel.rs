@@ -16,7 +16,7 @@ fn reviewed_channel() -> Result<Trust> {
     let lane = std::hint::black_box(pilot::load())?;
     let minimum = version(lane.minimum)?;
     #[cfg(feature = "gore-updater-qa")]
-    let lane = match env::var_os("GORE_QA_CA") {
+    let lane = match std::env::var_os("GORE_QA_CA") {
         Some(file) => pilot::Lane { fixture_ca: Some(reqwest::Certificate::from_pem(&std::fs::read(file)?)?), ..lane },
         None => lane,
     };

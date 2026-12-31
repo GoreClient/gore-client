@@ -52,6 +52,7 @@ final class GoreCosmeticsHttp {
             conn.setRequestProperty("Content-Type","application/json");
             conn.setRequestProperty("User-Agent","GoreClient/0.1.8 (Java; cosmetics)");
             conn.setRequestProperty("Accept","application/json");
+            if(!Privacy.counted())conn.setRequestProperty("X-Gore-Count","off");
             conn.setRequestProperty("Cache-Control","no-store");
             try(OutputStream out=conn.getOutputStream()){out.write(payload);}
             int response=conn.getResponseCode();
