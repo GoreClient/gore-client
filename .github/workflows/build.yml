@@ -115,6 +115,30 @@ jobs:
       - name: Build
         working-directory: launcher-workspace
         run: cargo build --release --locked --target $env:TARGET --bin gore --features $env:FEATURES
+      # The tests compare with the real game files. These are the public ones, checked against the hashes in the source.
+      - name: Get the game files for the tests
+        working-directory: launcher-workspace
+        run: |
+          $site = 'https://updates.goreclient.com/gore'
+          $list = Get-Content -Raw launcher/src/game_files_list.rs
+          $to = @{
+            'gore-vulkan.jar' = 'launcher/vulkan/gore-vulkan.jar'
+            'packs-1.2.0+ornithe-1.8.9.jar' = 'launcher/vendor/packs-1.2.0+ornithe-1.8.9.jar'
+            'gore-client-1710.jar' = 'launcher/gore-client-1710.jar'
+            'gore-celeritas-1710.jar' = 'launcher/1710-preview/celeritas-stage04.jar'
+            'gore-pylon-abi-1710.jar' = 'launcher/1710-preview/pylon-abi-stage04.jar'
+          }
+          New-Item -ItemType Directory -Force launcher/vulkan, launcher/vendor, launcher/1710-preview | Out-Null
+          foreach ($m in [regex]::Matches($list, 'new\("([^"]+)", "(\w{64})"')) {
+            $name, $sha = $m.Groups[1].Value, $m.Groups[2].Value
+            curl.exe -fsSL --retry 3 -o $to[$name] "$site/files/$sha/$([uri]::EscapeDataString($name))"
+            if ((Get-FileHash $to[$name]).Hash -ne $sha) { throw "$name has the wrong SHA-256" }
+          }
+          $feed = Invoke-RestMethod "$site/windows-x86_64/latest.json"
+          curl.exe -fsSL --retry 3 -o release.zip $feed.download
+          Expand-Archive release.zip release
+          Copy-Item release/gore-client.jar gore-client.jar
+          if ($list -notmatch (Get-FileHash gore-client.jar).Hash) { throw 'gore-client.jar has the wrong SHA-256' }
       - name: Build the tests
         working-directory: launcher-workspace
         run: cargo test --no-run --release --locked --target $env:TARGET --bin gore --features $env:FEATURES
