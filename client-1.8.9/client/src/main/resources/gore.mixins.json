@@ -4,6 +4,7 @@
   "package": "gg.gore.client.mixin",
   "compatibilityLevel": "JAVA_8",
   "client": [
+    "ClientNameMixin",
     "SaturationPacketMixin",
     "SaturationSpentMixin",
     "PackScreenMixin",
