@@ -2,7 +2,7 @@
 
 A free Minecraft client for 1.8.9 and 1.7.10, built for FPS. It's in beta, so expect some bugs. You can report them here or in the [Discord](https://discord.gg/gsPv4pDJqt). Website: [goreclient.com](https://goreclient.com)
 
-This repository holds the source of what players run, version 0.1.41. The renderer has its own repository: **[Velox](https://github.com/GoreClient/velox)**. It is also linked here as the `velox` folder.
+This repository holds the source of Gore Client 0.1.42, which is not released yet. Players run 0.1.41, on the `main` branch. The renderer has its own repository: **[Velox](https://github.com/GoreClient/velox)**. It is also linked here as the `velox` folder.
 
 ## Download
 
@@ -41,13 +41,15 @@ The jars land in `build/libs`.
 
 ## Building the launcher
 
-You need the Rust version named in `launcher-workspace/rust-toolchain.toml`, the `x86_64-pc-windows-gnullvm` target and LLVM-MinGW. `launcher/build.rs` says which variables must point at it.
+You need the Rust version named in `launcher-workspace/rust-toolchain.toml`. The launcher is built with the `x86_64-pc-windows-msvc` target, so it needs Microsoft's C++ build tools and the Windows SDK, with `rc.exe` on the path. The updater is built with the `x86_64-pc-windows-gnullvm` target and LLVM-MinGW. `launcher/build.rs` says which variables must point at it.
 
 The game files are not inside the launcher. It downloads them and checks each one against a fixed SHA-256 from `launcher/src/game_files_list.rs`, so nothing has to be put in place first. The updater and the launcher both need `RUSTFLAGS` set to `-C target-feature=+crt-static`.
 
 ```
-cargo build --release --locked --target x86_64-pc-windows-gnullvm --bin gore --features gore-bootstrap-owner-release,gore-built-in-packs,gore-1710-celeritas-preview,gore-public-cosmetics-rollout
+cargo build --release --locked --target x86_64-pc-windows-msvc --bin gore --features gore-bootstrap-owner-release,gore-built-in-packs,gore-1710-celeritas-preview,gore-public-cosmetics-rollout
 ```
+
+Players from before 0.1.14 read an older update feed with older file names. `friends-feed.patch` holds the few lines that differ for them.
 
 The updater, `GoreClient.exe`:
 

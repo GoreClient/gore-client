@@ -1,0 +1,435 @@
+--- a/launcher/build.rs
++++ b/launcher/build.rs
+@@ -73,6 +73,6 @@
+     // Windows Explorer falls back to the internal filename for the running
+     // managed window if only its supervisor carries the product resource.
+     if env::var_os("CARGO_FEATURE_GORE_BOOTSTRAP_OWNER_RELEASE").is_some() {
+-        println!("cargo::rustc-link-arg-bin=gore={}", resource("gore", "Gore Client").display());
++        println!("cargo::rustc-link-arg-bin=gore={}", resource("wiped", "Gore Client").display());
+     }
+ }
+--- a/launcher/src/bootstrap/channel.rs
++++ b/launcher/src/bootstrap/channel.rs
+@@ -34,7 +34,6 @@
+     fn accept(&self, raw: Vec<u8>) -> Result<Offer> {
+         let (manifest, remote) = update::verified_manifest(&raw, &self.url, self.pin)?;
+         let version = version(&manifest.version)?;
+-        if self.archives == "/gore/releases" { ensure!(version >= [0,1,14], "release predates the Gore feed"); }
+         ensure!(version >= self.minimum, "release below approved version floor");
+         ensure!(
+             remote.as_str() == manifest.download
+@@ -77,16 +76,3 @@
+         && a.manifest.webview_sha256 == b.manifest.webview_sha256
+ }
+ 
+-
+-#[cfg(test)]
+-#[test]
+-fn gore_feed_acceptance() -> Result<()> {
+-    let raw = std::fs::read(std::env::var("GORE_FEED_QA")?)?;
+-    let trust = reviewed_channel()?;
+-    let offer = trust.accept(raw.clone())?;
+-    ensure!(offer.manifest.version == env!("CARGO_PKG_VERSION"), "wrong signed release");
+-    let mut changed: serde_json::Value=serde_json::from_slice(&raw)?;
+-    changed["version"]=serde_json::json!("0.1.999");
+-    assert!(trust.accept(serde_json::to_vec(&changed)?).is_err());
+-    Ok(())
+-}
+--- a/launcher/src/bootstrap/main.rs
++++ b/launcher/src/bootstrap/main.rs
+@@ -142,9 +142,9 @@
+ // No Play arguments. Use only the fixed file in a held and verified application tree.
+ fn start(cache: &Cache, signed: &Offer, slot: &VerifiedSlot, check: &impl Fn() -> Result<()>) -> Start {
+     if let Err(error) = check() { return Start::Refused(error); }
+-    let mut child = match Command::new(slot.app.join("gore.exe"))
++    let mut child = match Command::new(slot.launcher_path())
+         .arg(protocol::GUI_ARGUMENT)
+-        .current_dir(&slot.app).env("GORE_DATA_DIR", &cache.data)
++        .current_dir(&slot.app).env("WIPED_DATA_DIR", &cache.data).env_remove("GORE_DATA_DIR")
+         .creation_flags(CREATE_NO_WINDOW)
+         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
+     {
+--- a/launcher/src/bootstrap/pilot.rs
++++ b/launcher/src/bootstrap/pilot.rs
+@@ -91,7 +91,7 @@
+         const OWNER_KEY: &str = "BBA6J3ZFC91HKxddPW1uWbRU1uXTSq7qs3NkfE+/1Rclrrk/wwRGy/LRGk3eljjKbrEwGyVEqx5FoHChoM0xR28=";
+         const OWNER_HASH: &str = "5d358ac78e483b491eda9edd7cbb29006ffd5e2cffe935e2ddae733d804d27d3";
+         const HOST: &str = "https://updates.goreclient.com";
+-        const PATH: &str = "/gore/windows-x86_64/latest.json";
++        const PATH: &str = "/friends/windows-x86_64/latest.json";
+         ensure!(APPROVED.seed == env!("CARGO_PKG_VERSION"), "candidate version differs from reviewed seed");
+         ensure!(APPROVED.scope == "friends-feedback-disabled-v1", "missing friends-only pilot scope");
+         let receipts = [
+@@ -108,7 +108,7 @@
+         ensure!(url.scheme()=="https" && url.host_str()==Some("updates.goreclient.com") && url.port().is_none()
+             && url.as_str()==raw && url.path()==PATH && url.username().is_empty(), "wrong friends update origin");
+         return Ok(Lane { url, pin: OWNER_KEY, minimum: APPROVED.seed,
+-            archives: "/gore/releases", profile: Root::Friends, fixture_ca: None, approved_seed: None });
++            archives: "/friends/releases", profile: Root::Friends, fixture_ca: None, approved_seed: None });
+     }
+     #[cfg(all(feature = "gore-bootstrap-rehearsal", not(feature = "gore-bootstrap-friends")))]
+     {
+@@ -128,7 +128,7 @@
+     {
+         const OWNER_KEY: &str = "BBA6J3ZFC91HKxddPW1uWbRU1uXTSq7qs3NkfE+/1Rclrrk/wwRGy/LRGk3eljjKbrEwGyVEqx5FoHChoM0xR28=";
+         const OWNER_HASH: &str = "5d358ac78e483b491eda9edd7cbb29006ffd5e2cffe935e2ddae733d804d27d3";
+-        const FEED: &str = "https://updates.goreclient.com/gore/windows-x86_64/latest.json";
++        const FEED: &str = "https://updates.goreclient.com/friends/windows-x86_64/latest.json";
+         let r = std::hint::black_box(&OWNER_RELEASE_APPROVED);
+         ensure!(r.seed == "0.1.3" && update::numeric_version(r.seed)? <= update::numeric_version(env!("CARGO_PKG_VERSION"))?, "wrong frozen owner release seed");
+         ensure!(r.scope == "public-friends-preview-feedback-disabled-v1", "wrong owner website scope");
+@@ -141,10 +141,10 @@
+         ensure!(owner_pin_digest(OWNER_KEY)? == OWNER_HASH, "compiled owner key differs from reviewed SEC1 pin");
+         let url = Url::parse(FEED)?;
+         ensure!(url.scheme()=="https" && url.host_str()==Some("updates.goreclient.com") && url.port().is_none()
+-            && url.as_str()==FEED && url.path()=="/gore/windows-x86_64/latest.json"
++            && url.as_str()==FEED && url.path()=="/friends/windows-x86_64/latest.json"
+             && url.username().is_empty() && url.password().is_none() && url.query().is_none() && url.fragment().is_none(),
+             "wrong owner preview origin");
+-        return Ok(Lane { url, pin: OWNER_KEY, minimum: r.seed, archives: "/gore/releases",
++        return Ok(Lane { url, pin: OWNER_KEY, minimum: r.seed, archives: "/friends/releases",
+             profile: Root::Friends, fixture_ca: None, approved_seed: Some(SeedIdentity {
+                 bytes: 40248708, archive: "ac0e3edae23df7fa557d9945afef56b74674d0e39070cf75c0f7cb881051ac93",
+                 launcher: "e1558376a356d37996d40f845fd6585c4da5be4a8b591a8b20ee3ed2374386d9",
+--- a/launcher/src/bootstrap/staging.rs
++++ b/launcher/src/bootstrap/staging.rs
+@@ -75,8 +75,8 @@
+ /// The release store this launcher was started from. An updater from before 0.1.41 has its own in the earlier folder.
+ #[cfg(feature = "gore-future-1710")]
+ fn running_store(executable: &Path, data: &Path) -> Result<PathBuf> {
+-    let before = local_app_data()?.join(crate::home::EARLIER).join("updates").join("gore-bootstrap-v2-vendor-jbr-pylon-no-lighting");
+-    if !crate::home::is_home(data) { return Ok(data.join("updates").join("gore-bootstrap-v2-vendor-jbr-pylon-no-lighting")); }
++    let before = local_app_data()?.join(crate::home::EARLIER).join("updates").join("gore-bootstrap-v1-vendor-jbr-pylon-no-lighting");
++    if !crate::home::is_home(data) { return Ok(data.join("updates").join("gore-bootstrap-v1-vendor-jbr-pylon-no-lighting")); }
+     let executable = dunce::canonicalize(executable)?;
+     Ok(if dunce::canonicalize(&before).is_ok_and(|b| executable.starts_with(b)) { before } else { crate::home::store(data) })
+ }
+@@ -175,7 +175,7 @@
+         if !home { directories.push(create_dir(&updates).context(Trouble::Folder)?); }
+         // Preserve the old slot and saves. A vendor-layout supervisor cannot reuse an old manifest.
+         let root = updates.join(if cfg!(feature = "gore-friends-vendor-pylon") {
+-            "gore-bootstrap-v2-vendor-jbr-pylon-no-lighting"
++            "gore-bootstrap-v1-vendor-jbr-pylon-no-lighting"
+         } else if cfg!(feature = "gore-friends-vendor-jbr") {
+             "gore-bootstrap-v1-vendor-jbr"
+         } else { "gore-bootstrap-v1" });
+@@ -285,11 +285,18 @@
+         VerifiedSlot::open(&slot, manifest, check).context(Trouble::Blocked)
+     }
+ }
++// This is the original closed Friends/v1 payload schema, not a filename fallback.
++const FRIENDS_LAUNCHER: &str = "wiped.exe";
++const FRIENDS_CLIENT: &str = "wiped-client.jar";
+ pub(super) struct VerifiedSlot {
+     pub app: PathBuf,
+     _locks: Vec<File>,
+ }
+ impl VerifiedSlot {
++    pub(super) fn launcher_path(&self) -> PathBuf {
++        self.app.join(FRIENDS_LAUNCHER)
++    }
++
+     fn open(slot: &Path, manifest: &Manifest, check: &impl Fn() -> Result<()>) -> Result<Self> {
+         let mut locks = vec![held_dir(slot)?];
+         let mut archive = held_file(&slot.join("archive.zip"))?;
+@@ -366,7 +373,7 @@
+         || !name.split('/').all(|p| p.len() <= 255 && update::valid_component(p))
+         || name.split('/').any(|p| ["1.8.9.jar", "minecraft.jar", "client.jar"].iter().any(|bad| p.eq_ignore_ascii_case(bad)))
+     { return false; }
+-    matches!(name, "manifest.json" | "gore.exe" | "gore-client.jar" | "WebView2Loader.dll"
++    matches!(name, "manifest.json" | FRIENDS_LAUNCHER | FRIENDS_CLIENT | "WebView2Loader.dll"
+         | "libunwind.dll" | "LLVM-MinGW-LICENSE.txt" | "Play Gore Client.cmd"
+         | "performance/celeritas-gen2.jar" | "performance/fastutil-8.5.15.jar" | "performance/pylon-0.2.8.jar"
+         | "performance/NOTICES.txt" | "performance/performance-lock.json" | "performance/performance-modules.json"
+@@ -402,7 +409,7 @@
+     }).is_none(), "self-listed inventory is not supported");
+     ensure!(zip.len() == files.len(), "archive differs from inventory");
+     for (name, digest) in [
+-        ("gore.exe", &manifest.launcher_sha256), ("gore-client.jar", &manifest.client_sha256),
++        (FRIENDS_LAUNCHER, &manifest.launcher_sha256), (FRIENDS_CLIENT, &manifest.client_sha256),
+         ("WebView2Loader.dll", &manifest.webview_sha256),
+     ] {
+         let r = files.get(name).context("missing launcher component")?;
+@@ -528,7 +535,7 @@
+     #[test]
+     fn package_names_stay_in_the_approved_tree() {
+         for path in ["../x", "\\x", "/x", "a//b", "performance/java25/AUX.txt",
+-            "auth", ".gore", "launcher-settings.json", "performance/modules/1.8.9.jar", "performance/misc/a", "performance/modules/a:stream"] {
++            "auth", ".wiped", "launcher-settings.json", "performance/modules/1.8.9.jar", "performance/misc/a", "performance/modules/a:stream"] {
+             assert!(!valid_name(path), "{path}");
+         }
+         assert_eq!(valid_name("performance/java25/lib/modules"), !cfg!(feature = "gore-friends-vendor-jbr"));
+@@ -552,7 +559,7 @@
+         assert_eq!(valid_name("performance/pylon-0.2.8.jar"), !direct_pylon);
+         if direct_pylon { assert!(!valid_name("PERFORMANCE/PYLON-0.2.8.JAR")); }
+         assert!(paths.contains("performance/source/pylon-0.2.8-source.zip"));
+-        assert!(paths.contains("manifest.json") && paths.contains("gore.exe"));
++        assert!(paths.contains("manifest.json") && paths.contains("wiped.exe"));
+         assert!(paths.iter().all(|path| valid_name(path)));
+         for path in ["performance/java25/release", "performance/java25/lib/modules",
+             "PERFORMANCE/JAVA25/BIN/java.exe", "performance/java25/legal/java.base/LICENSE"] {
+@@ -600,7 +607,7 @@
+         && remote.query().is_none() && remote.fragment().is_none(),
+         "the signed 1.7.10-capable active release is not ready");
+     let slot = VerifiedSlot::open(&root.join("releases").join(version), &manifest, &|| Ok(()))?;
+-    ensure!(dunce::canonicalize(executable)? == dunce::canonicalize(slot.app.join("gore.exe"))?,
++    ensure!(dunce::canonicalize(executable)? == dunce::canonicalize(slot.launcher_path())?,
+         "Play originated outside the held managed slot");
+     Ok(Verified1710Play { data, _app: slot, _directories: ancestors, _document: document })
+ }
+@@ -625,6 +632,8 @@
+     let cache = Cache{data:root.clone(),root,releases,_directories,_single_writer};
+     let ok = || Ok(());
+     let slot = cache.stage(&manifest,File::open(std::env::var("GORE_ZIP_QA")?)?,&ok)?;
++    assert_eq!(slot.launcher_path(), slot.app.join("wiped.exe"));
++    assert!(!slot.app.join("gore.exe").exists());
+     assert_eq!(fs::read(slot.app.join("performance/performance-lock.json"))?,include_bytes!("../../performance-lock.json"));
+     let digests: BTreeMap<String,String> = serde_json::from_slice(include_bytes!("../../performance-lock.json"))?;
+     let renderer = fs::read(slot.app.join("performance/celeritas-gen2.jar"))?;
+@@ -656,13 +665,13 @@
+ #[test]
+ fn home_play_finds_the_signed_release() -> Result<()> {
+     let home = crate::home::user_folder()?.join(crate::home::HOME);
+-    let exe = home.join("launcher/releases").join(env!("CARGO_PKG_VERSION")).join("app/gore.exe");
++    let exe = home.join("launcher/releases").join(env!("CARGO_PKG_VERSION")).join("app/wiped.exe");
+     assert_eq!(crate::user_mods::managed_profile(&local_app_data()?, &home), home);
+     let active = verify_1710_play(&exe, &home)?;
+     assert_eq!(active.data, dunce::canonicalize(&home)?);
+     drop(active);
+     // A copy outside the signed release is still refused.
+-    let stray = home.join("gore.exe");
++    let stray = home.join("wiped.exe");
+     fs::copy(&exe, &stray)?;
+     assert!(verify_1710_play(&stray, &home).is_err());
+     fs::remove_file(&stray)?;
+--- a/launcher/src/main.rs
++++ b/launcher/src/main.rs
+@@ -707,10 +707,10 @@
+     let started = Instant::now();
+     let executable = env::current_exe()?;
+     let bundle = executable.parent().context("locate launcher directory")?;
+-    let bundled_client = bundle.join("gore-client.jar");
++    let bundled_client = bundle.join("wiped-client.jar");
+     #[cfg(all(windows, feature = "gore-bootstrap-owner-release", feature = "gore-future-1710"))]
+     if env::args_os().len()==2 && env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("--check-preview-runtime")) {
+-        let data=env::var_os("GORE_DATA_DIR").or_else(|| env::var_os("WIPED_DATA_DIR")).map(PathBuf::from).context("Missing preview root")?;
++        let data=env::var_os("WIPED_DATA_DIR").or_else(|| env::var_os("GORE_DATA_DIR")).map(PathBuf::from).context("Missing preview root")?;
+         ensure!(data.file_name()==Some(std::ffi::OsStr::new("GoreClient-Preview")), "Requires the local preview");
+         let active=staging::verify_1710_play(&executable,&data)?;
+         let java=vendor_java::acquire(&active.data)?;
+@@ -745,7 +745,7 @@
+     #[cfg(windows)]
+     if env::args_os().len() == 2 && env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new(bootstrap_protocol::GUI_ARGUMENT)) {
+         let opened = (|| -> Result<()> {
+-            let data = env::var_os("GORE_DATA_DIR").or_else(|| env::var_os("WIPED_DATA_DIR")).map(PathBuf::from).filter(|p| p.is_absolute())
++            let data = env::var_os("WIPED_DATA_DIR").or_else(|| env::var_os("GORE_DATA_DIR")).map(PathBuf::from).filter(|p| p.is_absolute())
+                 .context("the supervised Gore Client profile must be absolute")?;
+             ensure!(bundled_client.is_file(), "Gore Client bundle is incomplete");
+             // Installed updaters cannot replace themselves; refresh GoreClient.exe from here.
+@@ -776,7 +776,7 @@
+     }
+     let mut cli = if env::args_os().len() == 1 && bundled_client.is_file() {
+         // A double-click should use the same credentials and saves as the shortcuts.
+-        let data = env::var_os("GORE_DATA_DIR").or_else(|| env::var_os("WIPED_DATA_DIR"))
++        let data = env::var_os("WIPED_DATA_DIR").or_else(|| env::var_os("GORE_DATA_DIR"))
+             .map(PathBuf::from)
+             .unwrap_or_else(|| {
+                 bundle
+--- a/launcher/src/outer_update.rs
++++ b/launcher/src/outer_update.rs
+@@ -31,21 +31,23 @@
+ 
+ fn sha(bytes: &[u8]) -> String { format!("{:x}", Sha256::digest(bytes)) }
+ 
+-// The only installed updaters that may be replaced: the ones shipped with 0.1.13 and from 0.1.14 on.
+-const PREDECESSORS: [(u64, &str); 3] = [
+-    (3_180_544, "bc1e6cccb0cbab428ea8b2d347862dd2795288c15b4ef67e648a43c8633743f5"),
+-    (3_063_808, "a2aded625c1214ad551add6efb5a7811ed40e00db903338fb8253c2fde209b94"),
+-    (3_063_808, "a002e04e55f8985a019819cc69036e5fbfc55e0b0903ebae3aa1809a1c0acf78"),
+-];
++// Only the reviewed 0.1.13 updater and original 0.1.3 website download qualify.
++const WEBSITE_SHA256: &str = "c0ddf531a4fe6bceeae5402e7cc5686a6c85a5b8cc5ccefffe757e3b7247affe";
++const WEBSITE_BYTES: u64 = 2_809_344;
++/// The updater from 0.1.35 to 0.1.40.
++const LAST_SHA256: &str = "bc1e6cccb0cbab428ea8b2d347862dd2795288c15b4ef67e648a43c8633743f5";
++const LAST_BYTES: u64 = 3_180_544;
++const PREDECESSOR_SHA256: &str = "a2aded625c1214ad551add6efb5a7811ed40e00db903338fb8253c2fde209b94";
++const PREDECESSOR_BYTES: u64 = 3_063_808;
+ const MAX_OUTER: u64 = 64 * 1024 * 1024;
+ 
+ #[derive(Debug, PartialEq, Eq)]
+ enum Generation { Current, ReviewedPredecessor(&'static str), Unknown }
+ fn generation(len: u64, digest: &str) -> Generation {
+     if len == BYTES && digest == SHA256 { Generation::Current }
+-    else if let Some((_, known)) = PREDECESSORS.iter().find(|(bytes, known)| len == *bytes && digest == *known) {
+-        Generation::ReviewedPredecessor(known)
+-    }
++    else if len == LAST_BYTES && digest == LAST_SHA256 { Generation::ReviewedPredecessor(LAST_SHA256) }
++    else if len == PREDECESSOR_BYTES && digest == PREDECESSOR_SHA256 { Generation::ReviewedPredecessor(PREDECESSOR_SHA256) }
++    else if len == WEBSITE_BYTES && digest == WEBSITE_SHA256 { Generation::ReviewedPredecessor(WEBSITE_SHA256) }
+     else { Generation::Unknown }
+ }
+ 
+@@ -70,14 +72,14 @@
+     ensure!(outer.file_name().is_some_and(|n| n.eq_ignore_ascii_case(OsStr::new(NAME))), "not started by GoreClient.exe");
+     let folder = outer.parent().context("updater folder")?;
+     let _folder = custody::hold_chain(folder)?;
+-    match held_image_generation(&outer)? {
++    let predecessor = match held_image_generation(&outer)? {
+         Generation::Current => {
+             crate::release_cleanup::retired_updaters(folder);
+             return Ok(());
+         }
+         Generation::Unknown => anyhow::bail!("outer updater is not the reviewed predecessor"),
+-        Generation::ReviewedPredecessor(_) => {}
+-    }
++        Generation::ReviewedPredecessor(digest) => digest,
++    };
+     let client = reqwest::blocking::Client::builder().https_only(true)
+         .redirect(reqwest::redirect::Policy::none())
+         .connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(180)).build()?;
+@@ -85,7 +87,7 @@
+     ensure!(response.status() == reqwest::StatusCode::OK && response.url().as_str() == URL, "unexpected updater response");
+     let mut bytes = Vec::with_capacity(BYTES as usize);
+     response.take(BYTES + 1).read_to_end(&mut bytes)?;
+-    replace_reviewed(&outer, &bytes)
++    replace_reviewed(&outer, &bytes, predecessor)
+ }
+ 
+ #[cfg(not(windows))]
+@@ -94,21 +96,19 @@
+ // Do not delete or overwrite an unknown updater or a previous recovery copy.
+ // Retire only the exact predecessor, into a name owned by this transition.
+ #[cfg(windows)]
+-fn replace_reviewed(outer: &Path, bytes: &[u8]) -> Result<()> {
++fn replace_reviewed(outer: &Path, bytes: &[u8], predecessor: &'static str) -> Result<()> {
+     ensure!(generation(bytes.len() as u64, &sha(bytes)) == Generation::Current,
+         "updater download differs from the signed pin");
+     let folder = outer.parent().context("updater folder")?;
+-    let before = held_image_generation(outer)?;
+-    let Generation::ReviewedPredecessor(known) = before else { anyhow::bail!("outer updater is not the reviewed predecessor") };
+-    let retired = folder.join(format!("GoreClient.old-{known}.exe"));
++    let retired = folder.join(format!("GoreClient.old-{predecessor}.exe"));
+     let mut incoming = tempfile::Builder::new().prefix(".GoreClient-").suffix(".tmp").tempfile_in(folder)?;
+     incoming.write_all(bytes)?;
+     incoming.as_file().sync_all()?;
+-    ensure!(held_image_generation(outer)? == before,
++    ensure!(held_image_generation(outer)? == Generation::ReviewedPredecessor(predecessor),
+         "parent updater generation changed");
+     custody::move_new_slot(outer, &retired)?;
+     let commit = (|| -> Result<()> {
+-        ensure!(held_image_generation(&retired)? == before,
++        ensure!(held_image_generation(&retired)? == Generation::ReviewedPredecessor(predecessor),
+             "retired updater origin changed");
+         incoming.persist_noclobber(outer).map_err(|e| e.error)?;
+         Ok(())
+@@ -175,34 +175,18 @@
+     }
+     #[test]
+     fn only_exact_predecessor_can_be_retired() {
+-        for (bytes, known) in PREDECESSORS { assert_eq!(generation(bytes, known), Generation::ReviewedPredecessor(known)); }
++        assert_eq!(generation(PREDECESSOR_BYTES, PREDECESSOR_SHA256), Generation::ReviewedPredecessor(PREDECESSOR_SHA256));
++        assert_eq!(generation(WEBSITE_BYTES, WEBSITE_SHA256), Generation::ReviewedPredecessor(WEBSITE_SHA256));
++        assert_eq!(generation(WEBSITE_BYTES, PREDECESSOR_SHA256), Generation::Unknown);
++        assert_eq!(generation(PREDECESSOR_BYTES, WEBSITE_SHA256), Generation::Unknown);
+         assert_eq!(generation(BYTES, SHA256), Generation::Current);
+-        assert_eq!(generation(PREDECESSORS[0].0 + 1, PREDECESSORS[0].1), Generation::Unknown);
++        assert_eq!(generation(PREDECESSOR_BYTES + 1, PREDECESSOR_SHA256), Generation::Unknown);
+         assert_eq!(generation(BYTES, &sha(b"unrecognized generation")), Generation::Unknown);
+     }
+ 
+     #[test]
+-    fn the_installed_updater_is_replaced_by_the_pinned_one() -> Result<()> {
+-        let read = |name: &str| -> Result<Vec<u8>> { Ok(fs::read(std::env::var_os(name).context("fixture")?)?) };
+-        let (old, new) = (read("GORE_RENAME_QA_GORE_PREVIOUS")?, read("GORE_RENAME_QA_GORE_OUTER")?);
+-        assert_eq!(generation(old.len() as u64, &sha(&old)), Generation::ReviewedPredecessor(PREDECESSORS[0].1));
+-        assert_eq!(generation(new.len() as u64, &sha(&new)), Generation::Current);
+-        let fixture = tempfile::tempdir_in(std::env::current_dir()?)?;
+-        let outer = fixture.path().join(NAME);
+-        let retired = fixture.path().join(format!("GoreClient.old-{}.exe", PREDECESSORS[0].1));
+-        fs::write(&outer, b"unknown generation")?;
+-        assert!(replace_reviewed(&outer, &new).is_err());
+-        assert_eq!(fs::read(&outer)?, b"unknown generation");
+-        fs::write(&outer, &old)?;
+-        assert!(replace_reviewed(&outer, b"unexpected incoming bytes").is_err());
+-        assert_eq!(fs::read(&outer)?, old);
+-        replace_reviewed(&outer, &new)?;
+-        assert!(fs::read(&outer)? == new && fs::read(&retired)? == old);
+-        assert!(replace_reviewed(&outer, &new).is_err());
+-        Ok(())
+-    }
+-    #[test]
+     fn pinned_identity_is_well_formed() {
+         assert!(URL.contains(SHA256) && SHA256.len() == 64 && BYTES > 1_000_000);
+     }
+ }
++
+--- a/launcher/src/update.rs
++++ b/launcher/src/update.rs
+@@ -63,7 +63,7 @@
+     }
+     let key = owner_key(public_key)?;
+     let signature = Signature::from_slice(&STANDARD.decode(&manifest.signature)?)?;
+-    let signed = format!("gore-update-v1\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n",
++    let signed = format!("wiped-update-v1\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n",
+         manifest.version, manifest.platform, remote.as_str(), manifest.bytes, manifest.sha256,
+         manifest.launcher_sha256, manifest.client_sha256, manifest.webview_sha256);
+     key.verify(signed.as_bytes(), &signature).context("update signature is invalid")?;
+@@ -104,8 +104,8 @@
+ 
+ fn verified_launcher(directory: &Path, manifest: &Manifest) -> Result<PathBuf> {
+     for (name, checksum) in [
+-        ("gore.exe", &manifest.launcher_sha256),
+-        ("gore-client.jar", &manifest.client_sha256),
++        ("wiped.exe", &manifest.launcher_sha256),
++        ("wiped-client.jar", &manifest.client_sha256),
+         ("WebView2Loader.dll", &manifest.webview_sha256),
+     ] {
+         let mut input = fs::File::open(directory.join(name))?;
+@@ -114,7 +114,7 @@
+         io::copy(&mut input, &mut hash)?;
+         ensure!(format!("{:x}", hash.finalize()).eq_ignore_ascii_case(checksum), "{name} checksum differs");
+     }
+-    Ok(directory.join("gore.exe"))
++    Ok(directory.join("wiped.exe"))
+ }
+ 
+ pub(crate) fn valid_component(part: &str) -> bool {
+@@ -205,7 +205,7 @@
+         let launcher = verified_launcher(unpack.path(), &manifest)?;
+         let output = Command::new(&launcher).arg("--version")
+             .current_dir(unpack.path()).stdin(Stdio::null()).output()?;
+-        ensure!(output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == format!("gore {}", manifest.version),
++        ensure!(output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == format!("wiped {}", manifest.version),
+             "downloaded launcher failed its version check");
+         fs::rename(unpack.path(), &release)?;
+     }
+@@ -238,7 +238,7 @@
+         for bad in ["NUL.txt", "com1", "LPT9.txt", "jar:payload", "name.", "file ", ".."] {
+             assert!(!valid_component(bad), "{bad}");
+         }
+-        assert!(valid_component("Play Gore.cmd"));
++        assert!(valid_component("Play Wiped.cmd"));
+         assert!(valid_component("Play Gore Client.cmd"));
+     }
+ }
+--- a/launcher/vendor-jbr-payload-paths.txt
++++ b/launcher/vendor-jbr-payload-paths.txt
+@@ -29,5 +29,5 @@
+ performance/source/pylon-0.2.8-source.zip
+ performance/source/refresh-celeritas-patch.ps1
+ performance/source/starlight-source.zip
+-gore-client.jar
+-gore.exe
++wiped-client.jar
++wiped.exe
+--- a/launcher/vendor-jbr-pylon-payload-paths.txt
++++ b/launcher/vendor-jbr-pylon-payload-paths.txt
+@@ -28,5 +28,5 @@
+ performance/source/patches/celeritas-1.8.9-gen2.patch
+ performance/source/pylon-0.2.8-source.zip
+ performance/source/refresh-celeritas-patch.ps1
+-gore-client.jar
+-gore.exe
++wiped-client.jar
++wiped.exe

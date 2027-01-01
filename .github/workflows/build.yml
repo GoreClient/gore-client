@@ -79,8 +79,66 @@ jobs:
           path: velox/**/build/libs/**/*.jar
           if-no-files-found: error
 
+  launcher:
+    name: Launcher (${{ matrix.feed }} feed)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        feed: [gore, friends]
+    env:
+      # Microsoft's compiler, as Rust uses it on Windows by default.
+      TARGET: x86_64-pc-windows-msvc
+      RUSTUP_TOOLCHAIN: 1.91.1-x86_64-pc-windows-msvc
+      RUSTFLAGS: -C target-feature=+crt-static
+      FEATURES: gore-bootstrap-owner-release,gore-built-in-packs,gore-1710-celeritas-preview,gore-public-cosmetics-rollout
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Players from before 0.1.14 read the older feed, which has older file names.
+      - name: Older feed
+        if: matrix.feed == 'friends'
+        run: |
+          git apply --directory=launcher-workspace launcher-workspace/friends-feed.patch
+          if ($LASTEXITCODE) { throw 'patch' }
+      - name: Get the compiler
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
+          if ($LASTEXITCODE) { throw 'Rust' }
+          $rc = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/10.*/x64/rc.exe" | Select-Object -Last 1
+          if (!$rc) { throw 'The Windows SDK is missing' }
+          Split-Path $rc >> $env:GITHUB_PATH
+      - name: Build
+        working-directory: launcher-workspace
+        run: cargo build --release --locked --target $env:TARGET --bin gore --features $env:FEATURES
+      - name: Build the tests
+        working-directory: launcher-workspace
+        run: cargo test --no-run --release --locked --target $env:TARGET --bin gore --features $env:FEATURES
+      - name: Collect
+        run: |
+          New-Item -ItemType Directory out, tests | Out-Null
+          $r = "launcher-workspace/target/$env:TARGET/release"
+          Copy-Item "$r/gore.exe" out
+          $t = Get-ChildItem "$r/deps/gore-*.exe" | Where-Object { (Get-FileHash $_).Hash -ne (Get-FileHash "$r/gore.exe").Hash } | Sort-Object LastWriteTime | Select-Object -Last 1
+          Copy-Item $t "tests/gore-tests.exe"
+          Get-ChildItem out, tests | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)  $($_.VersionInfo.ProductName) $($_.VersionInfo.ProductVersion)" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-${{ matrix.feed }}-unsigned
+          path: out
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-${{ matrix.feed }}-tests
+          path: tests
+          if-no-files-found: error
+
   windows:
-    name: Launcher, updater and Vulkan engine
+    name: Updater and Vulkan engine
     runs-on: windows-2025
     timeout-minutes: 60
     env:
@@ -107,11 +165,6 @@ jobs:
           "GORE_BOOTSTRAP_LLVM_MINGW=$home_" >> $env:GITHUB_ENV
           "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=$home_/bin/x86_64-w64-mingw32-clang.exe" >> $env:GITHUB_ENV
           "RUSTUP_TOOLCHAIN=$env:RUST" >> $env:GITHUB_ENV
-      - name: Launcher
-        working-directory: launcher-workspace
-        env:
-          CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --locked --target x86_64-pc-windows-gnullvm --bin gore --features gore-bootstrap-owner-release,gore-built-in-packs,gore-1710-celeritas-preview,gore-public-cosmetics-rollout
       - name: Updater
         working-directory: launcher-workspace
         env:
@@ -124,12 +177,10 @@ jobs:
         run: |
           New-Item -ItemType Directory out | Out-Null
           $t = 'x86_64-pc-windows-gnullvm/release'
-          Copy-Item "launcher-workspace/target/$t/gore.exe", "launcher-workspace/target/$t/GoreClient.exe", "velox/vulkan/native/target/$t/gore_vk.dll" out
-          # The launcher needs this file beside it. It is Microsoft's, from the webview2-com-sys package.
-          Copy-Item (Get-ChildItem "launcher-workspace/target/$t/build/webview2-com-sys-*/out/x64/WebView2Loader.dll")[0] out
+          Copy-Item "launcher-workspace/target/$t/GoreClient.exe", "velox/vulkan/native/target/$t/gore_vk.dll" out
           Get-ChildItem out | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)  $($_.VersionInfo.ProductName) $($_.VersionInfo.ProductVersion)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-unsigned
+          name: updater-unsigned
           path: out
           if-no-files-found: error
