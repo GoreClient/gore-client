@@ -134,11 +134,10 @@ jobs:
             curl.exe -fsSL --retry 3 -o $to[$name] "$site/files/$sha/$([uri]::EscapeDataString($name))"
             if ((Get-FileHash $to[$name]).Hash -ne $sha) { throw "$name has the wrong SHA-256" }
           }
-          $feed = Invoke-RestMethod "$site/windows-x86_64/latest.json"
-          curl.exe -fsSL --retry 3 -o release.zip $feed.download
-          Expand-Archive release.zip release
-          Copy-Item release/gore-client.jar gore-client.jar
-          if ($list -notmatch (Get-FileHash gore-client.jar).Hash) { throw 'gore-client.jar has the wrong SHA-256' }
+          if ($list -notmatch 'CLIENT_189_SHA256: &str = "(\w{64})"') { throw 'No 1.8.9 client in the list' }
+          $sha = $Matches[1]
+          curl.exe -fsSL --retry 3 -o gore-client.jar "$site/files/$sha/gore-client.jar"
+          if ((Get-FileHash gore-client.jar).Hash -ne $sha) { throw 'gore-client.jar has the wrong SHA-256' }
       - name: Build the tests
         working-directory: launcher-workspace
         run: cargo test --no-run --release --locked --target $env:TARGET --bin gore --features $env:FEATURES
