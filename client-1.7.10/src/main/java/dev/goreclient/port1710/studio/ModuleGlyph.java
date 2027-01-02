@@ -13,7 +13,7 @@ public enum ModuleGlyph {
     CHAT, BOARD, TAB, TRAIL, PIN, GAUGE, COORDS, COMPASS, MEMORY,
     SIGNAL, CLICKS, FOOD, EFFECTS, POTION, SPRINT_STATUS, MODULES,
     PERFORMANCE, CONTROLS, HUD_LAYOUT, SETTINGS, ANIMATIONS, NAMETAG, CAPE, ARMOR, KEYSTROKES, SPEED,
-    PARTY, MARKER, TEAM, MUSIC, TNT, BARRIER;
+    PARTY, MARKER, TEAM, MUSIC, TNT, BARRIER, HEART;
 
     private static final int SIDE=1024, CELL=80, SIZE=72, COLUMNS=12;
     private static int atlas;
@@ -34,6 +34,10 @@ public enum ModuleGlyph {
             case TNT_TIMER: return TNT;
             case HUNGER_SATURATION: return FOOD;
             case CLEAR_GLASS: return BOX;
+            case BLOCKHIT_SOUND: return TARGET;
+            case CLIPS: return CAMERA;
+            case CUSTOM_SKY: case NO_FOG: return SUN;
+            case NO_PARTICLES: return EFFECTS;
             case SPRINT: return SPRINT;
             case BRIGHT: return SUN;
             case TIME: return CLOCK;
@@ -75,6 +79,8 @@ public enum ModuleGlyph {
             case PING: return SIGNAL;
             case CPS: return CLICKS;
             case SATURATION: return FOOD;
+            case HEALTH: return HEART;
+            case REACH: return TARGET;
             case EFFECTS: return EFFECTS;
             case POTIONS: return POTION;
             case SPRINT: return SPRINT_STATUS;
@@ -92,7 +98,7 @@ public enum ModuleGlyph {
             case RESOURCE_PACK: case FREE_SLOTS: return BOX;
             case HELD_COUNT: return ARMOR;
             case SESSION: return CLOCK;
-            case CUSTOM_TEXT: return CHAT;
+            case CUSTOM_TEXT: case CUSTOM_TEXT_2: case CUSTOM_TEXT_3: case CUSTOM_TEXT_4: case CUSTOM_TEXT_5: case CUSTOM_TEXT_6: case CUSTOM_TEXT_7: case CUSTOM_TEXT_8: return CHAT;
         }
         throw new AssertionError(widget);
     }
@@ -244,6 +250,7 @@ public enum ModuleGlyph {
             case MUSIC: return any(dot(2.2,7,1.25),dot(6.5,6.1,1.25),line(3.05,6.9,3.05,1.9),line(7.35,6,7.35,1),line(3.05,1.9,7.35,1),line(3.05,3.2,7.35,2.3));
             case TNT: return any(rect(1.2,3.8,6.6,4.2),line(3.4,3.8,3.4,8),line(5.6,3.8,5.6,8),path(4.5,3.8,4.5,2.4,5.2,1.6,6.4,1.4),dot(7.2,1.2,.6));
             case BARRIER: return any(ring(4.5,4.5,3.5),line(2.1,2.1,6.9,6.9));
+            case HEART: return path(4.5,8,1.1,4.7,.8,3,2,1.4,3.6,1.5,4.5,2.8,5.4,1.5,7,1.4,8.2,3,7.9,4.7,4.5,8);
             default: throw new AssertionError(this);
         }
     }

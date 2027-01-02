@@ -314,7 +314,7 @@ public final class StudioScreen extends IronScreen {
             }
             part(m,before);
         }
-        for(Widget w:WIDGETS)if(inGroup(w)){List<Row> rows=new ArrayList<>();widgetRows(w,rows);collect(w,null,-1,rows,needle);}
+        for(Widget w:WIDGETS)if(inGroup(w)&&w.offered()){List<Row> rows=new ArrayList<>();widgetRows(w,rows);collect(w,null,-1,rows,needle);}
         if(group.equals("All")){List<Row> rows=new ArrayList<>();lookRows(rows);collect(Page.CONTROLS,null,-1,rows,needle);rows.clear();performanceRows(rows,false);collect(Page.PERFORMANCE,null,-1,rows,needle);}
         // Those rows made a text field for the widget they belong to.
         caption=null;captionOwner=null;
@@ -343,6 +343,7 @@ public final class StudioScreen extends IronScreen {
     private void toggle(Object entry){
         boolean was=on(entry);
         if(entry instanceof Mod)toggleMod((Mod)entry);else attempt(()->HudProfiles.get().toggle((Widget)entry));
+        if(entry instanceof Widget&&((Widget)entry).ownText())lastQuery=null;   // the next one may be offered now
         if(!was&&on(entry))forge.beat();
     }
     private void toggleMod(Mod m){
@@ -366,7 +367,7 @@ public final class StudioScreen extends IronScreen {
         include(Widget.CPS,needle);
         include(Widget.COORDINATES,needle);
         for(Mod m:MODS)if(m!=Mod.CROSSHAIR)include(m,needle);
-        for(Widget w:WIDGETS)if(w!=Widget.FPS&&w!=Widget.CPS&&w!=Widget.COORDINATES)include(w,needle);
+        for(Widget w:WIDGETS)if(w!=Widget.FPS&&w!=Widget.CPS&&w!=Widget.COORDINATES&&w.offered())include(w,needle);
         // Stable sorting preserves the curated browser order within each tier.
         if(!needle.isEmpty())results.sort(java.util.Comparator.comparingInt(entry->searchRank(entry,needle)));
     }
@@ -400,7 +401,16 @@ public final class StudioScreen extends IronScreen {
         if(entry==Mod.PING)return aliasPrefix(needle,"marker","point","ping");
         if(entry==Mod.CENTERED_INVENTORY)return aliasPrefix(needle,"inventory","inv","center","centre","potion","effect");
         if(entry==Widget.SATURATION)return aliasPrefix(needle,"hunger","food","cheatbreaker","number");
+        if(entry instanceof Widget&&((Widget)entry).ownText())return aliasPrefix(needle,"add text","another text","more text","own text","label");
+        if(entry==Widget.REACH)return aliasPrefix(needle,"distance","range","blocks","hit");
+        if(entry==Widget.HEALTH)return aliasPrefix(needle,"hp","hearts","life","number","decimals");
         if(entry==Mod.HUNGER_SATURATION)return aliasPrefix(needle,"saturation","food","appleskin","hunger bar");
+        if(entry==Mod.CLIPS)return aliasPrefix(needle,"record","replay","video","capture","montage");
+        if(entry==Mod.WORLD_COLOR)return aliasPrefix(needle,"color saturation","colour","saturation","grading","vibrance","filter","shader","gamma","preset","temperature");
+        if(entry==Mod.NO_PARTICLES)return aliasPrefix(needle,"particles off","disable particles","hide particles","particles","explosions","fps");
+        if(entry==Mod.NO_FOG)return aliasPrefix(needle,"fog off","disable fog","hide fog","fps");
+        if(entry==Mod.CUSTOM_SKY)return aliasPrefix(needle,"sky","skybox","sky box","pack sky","skies");
+        if(entry==Mod.BLOCKHIT_SOUND)return aliasPrefix(needle,"blockhit","block hit","ping","pling","sword block");
         if(entry==Mod.CLEAR_GLASS)return aliasPrefix(needle,"glass","invisible glass","transparent glass","clearglass");
         if(entry==Mod.OPTIFINE_CAPES)return aliasPrefix(needle,"optifine","of cape","capes");
         if(entry==Mod.TNT_TIMER)return aliasPrefix(needle,"fuse","countdown","explosion","timer","bomb");
@@ -610,6 +620,7 @@ public final class StudioScreen extends IronScreen {
         if(m==Mod.CHUNK_FADE&&!unavailable(m))list.add(off("restart","Changes need a restart","Restart Minecraft after you switch it.",""));
         if(m==Mod.PARTICLE_STYLE||m==Mod.ITEM_POSE||m==Mod.VANILLA_HUD){groupRows(m,list);return;}
         if(m==Mod.CROSSHAIR)list.add(shapes());
+        if(m==Mod.WORLD_COLOR&&!unavailable(m))list.add(looks());
         for(StudioConfig.Field field:m.fields){
             if(m==Mod.OVERLAYS&&field==m.fields[8])continue; // now the standalone Vignette mod
             if(m==Mod.CROSSHAIR&&field==m.fields[0])continue;
@@ -619,11 +630,17 @@ public final class StudioScreen extends IronScreen {
         StudioInput.Action binding=m==Mod.ZOOM?StudioInput.Action.ZOOM:m==Mod.FREELOOK?StudioInput.Action.LOOK:
             m==Mod.WAYPOINTS?StudioInput.Action.WAYPOINT:m==Mod.CHAT?StudioInput.Action.TOGGLE_CHAT:
             m==Mod.BOARD?StudioInput.Action.TOGGLE_SCOREBOARD:m==Mod.PARTY?StudioInput.Action.PARTY:
-            m==Mod.PING?StudioInput.Action.PING:m==Mod.TEAM_TAGGER?StudioInput.Action.MARK:null;
+            m==Mod.PING?StudioInput.Action.PING:m==Mod.CLIPS?StudioInput.Action.CLIP:m==Mod.TEAM_TAGGER?StudioInput.Action.MARK:null;
         if(binding!=null)list.add(bindRow(binding));
         if(m==Mod.ZOOM)list.add(bindRow(StudioInput.Action.SECOND_ZOOM));
         if(m==Mod.TIME){list.add(bindRow(StudioInput.Action.EARLIER));list.add(bindRow(StudioInput.Action.LATER));}
         if(m==Mod.CHAT)list.add(keys("chatoptions","Minecraft chat options","",120,new Key("Open",false,()->minecraft.openScreen(new ChatOptionsScreen(this,minecraft.options)))));
+        if(m==Mod.CLIPS){
+            list.add(bindRow(StudioInput.Action.RECORD));
+            list.add(bindRow(StudioInput.Action.PAUSE_RECORD));
+            list.add(bindRow(StudioInput.Action.MARK_MOMENT));
+            list.add(keys("clips","Your clips","Watch, cut and make videos.",120,new Key("Open",false,()->minecraft.openScreen(new ClipListScreen(this)))));
+        }
         if(m==Mod.HUNGER_SATURATION){
             boolean on=HudProfiles.get().enabled(Widget.SATURATION);
             list.add(keys("number","Saturation number","Shows it as a number you can put anywhere.",120,new Key(on?"Options":"Add to HUD",false,()->{
@@ -639,6 +656,20 @@ public final class StudioScreen extends IronScreen {
             Page next=m==Mod.PARTY?Page.PARTY:m==Mod.TEAM_TAGGER?Page.TEAM:Page.WAYPOINTS;
             list.add(keys("manage",m==Mod.PARTY?"Your party":m==Mod.TEAM_TAGGER?"Marked players":"Saved waypoints","",120,new Key("Open",false,()->open(next))));
         }
+    }
+    private Row looks(){
+        String[] names=dev.goreclient.port1710.studio.WorldColor.LOOKS;
+        return new Row("looks","",null){
+            @Override float height(float w){return names.length/4*54+14;}
+            @Override void paint(float x,float y,float w,float h,boolean see){
+                float cw=(w-24)/4;
+                int now=dev.goreclient.port1710.studio.WorldColor.look();
+                for(int i=0;i<names.length;i++){
+                    int one=i;
+                    button("look"+i,names[i],x+i%4*(cw+8),y+i/4*54,cw,46,21,i==now,()->{pickNothing();dev.goreclient.port1710.studio.WorldColor.look(one);StudioConfig.save();});
+                }
+            }
+        };
     }
     private Row shapes(){
         return new Row("shapes","",null){
@@ -668,6 +699,7 @@ public final class StudioScreen extends IronScreen {
     private void groupRows(Mod m,List<Row> list){
         boolean particles=m==Mod.PARTICLE_STYLE,vanilla=m==Mod.VANILLA_HUD;
         String[] labels=particles?PARTICLE_LABELS:vanilla?VANILLA_LABELS:ITEM_LABELS;
+        if(particles)list.add(toggle("noparticles","All particles off","",Mod.NO_PARTICLES.enabled,()->{Mod.NO_PARTICLES.enabled=!Mod.NO_PARTICLES.enabled;StudioConfig.save();}));
         int selected=particles?particleGroup:vanilla?vanillaGroup:itemGroup,controls=vanilla?VanillaHudLayout.STRIDE:5;
         list.add(new Row("groups","",null){
             final int across=labels.length==5?5:4;
@@ -754,6 +786,14 @@ public final class StudioScreen extends IronScreen {
         if(mod==Mod.TNT_TIMER&&f==mod.fields[0]){list.add(pick(key,"Show as",new String[]{"Seconds","Ticks"},f));return;}
         if(mod==Mod.TNT_TIMER&&f==mod.fields[1]&&mod.get(0)!=0){list.add(off(key,f.title,"Only used with seconds.",""+f.value));return;}
         if(mod==Mod.HUNGER_SATURATION&&f==mod.fields[0])help="Food in your hand blinks on the bar: what it would fill.";
+        if(mod==Mod.BLOCKHIT_SOUND&&f==mod.fields[0]){list.add(pick(key,"Sound",dev.goreclient.port1710.studio.BlockhitSound.NAMES,f));return;}
+        if(mod==Mod.CLIPS){
+            if(f==mod.fields[1])help="Other people's messages can be seen in your videos then.";
+            if(f==mod.fields[2])help="Listens the whole time you are in a world. It stays on this PC, inside your clips.";
+            if(f==mod.fields[5])help="How long after a good moment a clip that saves itself goes on.";
+            if(f==mod.fields[6])help="Empties the bin first, then deletes the oldest clips. Favorites stay.";
+            if(f==mod.fields[7])help="A recording does not end when you change the server. The parts become one project.";
+        }
         if(mod==Mod.CLEAR_GLASS&&f==mod.fields[2])help="For the kinds that are on above.";
         if(mod==Mod.TNT_TIMER&&f==mod.fields[6])help="For servers with their own fuse. Normal is 80 ticks.";
         if(f.low==0&&f.high==1){
@@ -765,6 +805,7 @@ public final class StudioScreen extends IronScreen {
             return;
         }
         if(mod==Mod.TIME&&f==mod.fields[1]){list.add(pick(key,"Clock mode",new String[]{"Fixed","Cycle","Local"},f));return;}
+        if(mod==Mod.CLIPS&&f==mod.fields[3]){list.add(choice(key,f.title,"Kills, beds and combos. Offer tells you the key, Save keeps a clip by itself.",new String[]{"Off","Mark","Offer","Save"},f.value,v->{f.value=v;StudioConfig.save();}));return;}
         if(mod==Mod.BLUR&&f.title.equals("Type")){list.add(pick(key,"Type",new String[]{"Trail","Camera","Both"},f));return;}
         list.add(slider(key,f.title,help,f.low,f.high,f.step,f.value,shown(mod,f),v->f.value=v));
     }
@@ -779,6 +820,7 @@ public final class StudioScreen extends IronScreen {
         else if(t.equals("Zoom in")||t.equals("Zoom out")||t.equals("Fade duration"))unit=" ms";
         else if(t.equals("Zoom level")||t.equals("Second level")||t.equals("Wheel step"))unit="x";
         else if(t.equals("Base tilt")||t.equals("Hue rotation")||t.equals("Roll"))unit="°";
+        else if(mod==Mod.CLIPS){if(f==mod.fields[6]&&f.value==0)return "No limit";unit=f==mod.fields[6]?" GB":f==mod.fields[4]?"":" s";}
         else if(t.equals("Adjust fuse"))unit=" ticks";
         else if(t.equals("Distance"))unit=" blocks";
         else if(t.equals("Decimals"))unit="";
@@ -813,7 +855,7 @@ public final class StudioScreen extends IronScreen {
         color(list,k+"color","Text color","",l.color,v->{l.color=v;l.revision++;});
         list.add(toggle(k+"shadow","Text shadow","",l.shadow,()->edit(l,()->l.shadow=!l.shadow)));
         list.add(slider(k+"back","Background","",0,100,5,l.background,l.background+"%",v->{l.background=v;l.revision++;}));
-        if(w==Widget.CUSTOM_TEXT)list.add(caption(l,false));
+        if(w.ownText())list.add(caption(l,false));
         if(w==Widget.CLOCK||w==Widget.GAME_CLOCK)list.add(toggle(k+"12","12-hour clock","",(l.format&1)!=0,()->edit(l,()->l.format^=1)));
         if(w==Widget.CLOCK)list.add(toggle(k+"sec","Show seconds","",(l.format&2)!=0,()->edit(l,()->l.format^=2)));
         if(w==Widget.SESSION)list.add(toggle(k+"sec","Show seconds","",l.format==0,()->edit(l,()->l.format^=1)));
@@ -833,6 +875,7 @@ public final class StudioScreen extends IronScreen {
             list.add(choice(k+"format","Format","",names,names.length>2?l.format:l.format==1?1:0,v->edit(l,()->l.format=v)));
         }
         for(Control c:HudOptions.menu(w)){
+            if(c==Control.HP_DECIMALS&&!l.options.on(Control.HP_SHOW_DECIMALS))continue;
             if((c==Control.SAT_DECIMALS||c==Control.SAT_ZEROS)&&l.format!=3)continue; // the other formats always show one
             if(c==Control.SAT_ZEROS&&!l.options.on(Control.SAT_DECIMALS))continue;
             if(c.ordinal()>=Control.SAT_EMPTY.ordinal()&&c.ordinal()<=Control.SAT_HIGHEST.ordinal()&&!l.options.on(Control.SAT_COLORS))continue;
@@ -1325,6 +1368,8 @@ public final class StudioScreen extends IronScreen {
     private Row bindRow(StudioInput.Action action){
         String help=page!=Page.MODS?"":action==StudioInput.Action.TOGGLE_CHAT?"Hides the chat while it is closed":
             action==StudioInput.Action.TOGGLE_SCOREBOARD?"Hides or shows the sidebar":"";
+        String also=StudioInput.shares(minecraft,action.key);
+        if(also!=null)help="Also on this key: "+also;
         Row row=keys("bind"+action.name(),action.title,help,170,new Key(capture==action?"Press a key":action.keyName(),capture==action,()->{
             capture=action;say("Press a key or mouse button. Backspace clears, Esc cancels.");
         }));
@@ -1332,10 +1377,9 @@ public final class StudioScreen extends IronScreen {
     }
     private void bind(int key){
         StudioInput.Action action=capture;
-        String conflict=StudioInput.conflict(minecraft,action,key);
-        if(conflict!=null){say("Already used by "+conflict+".");return;}
-        boolean moved=StudioInput.assign(action,key);capture=null;
-        say(!StudioConfig.save()?"Could not save it.":moved?"Party ping was on this button. It has no key now.":"");
+        if(StudioInput.refuses(minecraft,key)){say("This button is for hitting and placing. Pick another one.");return;}
+        String lost=StudioInput.assign(action,key),also=StudioInput.shares(minecraft,key);capture=null;
+        say(!StudioConfig.save()?"Could not save it.":lost!=null?lost+" was on this key. It has no key now.":also!=null?"Saved. "+also+" is on this key too, so both happen.":"");
     }
     // ---- a drawn keyboard, with the keys Gore uses filled in
 

@@ -20,6 +20,7 @@ abstract class GameHud {
     @Redirect(method="render(FZII)V", at=@At(value="INVOKE",
         target="Lnet/minecraft/client/gui/GameGui;drawTexture(IIIIII)V",ordinal=2),require=1,allow=1)
     private void gore1710$reticle(GameGui gui,int x,int y,int u,int v,int w,int h) {
+        if(dev.goreclient.port1710.clips.Replay.hides(dev.goreclient.port1710.clips.Project.CROSSHAIR))return;
         if(!Mod.CROSSHAIR.enabled || u!=0 || v!=0 || w!=16 || h!=16) {
             gui.drawTexture(x,y,u,v,w,h);
             return;

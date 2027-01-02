@@ -66,28 +66,29 @@ public final class GorePeerAppearance {
                 show|=current==relay&&GorePeerProofSession.hasBadge(look);
             }
         }
-        return show && game.getCamera() instanceof LivingEntity && ((LivingEntity)game.getCamera()).canSee(subject);
+        // No line of sight test: glass would hide the mark while the name still shows. Depth hides it behind walls.
+        return show && game.getCamera() instanceof LivingEntity;
     }
 
     private static void drawNameBadge(Minecraft game,int x,int y) {
         if (!GL11.glIsEnabled(GL11.GL_DEPTH_TEST)) return;
         int size=StudioConfig.Mod.NAMETAGS.enabled ? StudioConfig.Mod.NAMETAGS.get(1) : 12;
         int pad=StudioConfig.Mod.NAMETAGS.enabled?StudioConfig.Mod.NAMETAGS.get(6):1;
-        drawLogo(game,x-size-pad-1,y+4-size/2,size);
+        drawLogo(game,x-size-pad-1,y+4-size/2,size,true);
     }
 
     public static void drawTabBadge(Minecraft game,PlayerInfo subject,int x,int y) {
         if(GoreCloudCosmetics.badge(game,subject))
-            drawLogo(game,x,y,8);
+            drawLogo(game,x,y,8,false);
     }
 
-    private static void drawLogo(Minecraft game, int x, int y, int size) {
+    private static void drawLogo(Minecraft game, int x, int y, int size, boolean world) {
         // A prior layer can leave the lightmap selected. Bind the badge on the
         // colour unit and restore the original unit even if the texture is absent.
         int active=GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         try {
             if(active!=GL13.GL_TEXTURE0)GlStateManager.activeTexture(GL13.GL_TEXTURE0);
-            drawBoundLogo(game,x,y,size);
+            drawBoundLogo(game,x,y,size,world);
         } finally {
             if(active!=GL13.GL_TEXTURE0)GlStateManager.activeTexture(active);
         }
@@ -96,23 +97,28 @@ public final class GorePeerAppearance {
     /** The logo read straight from our own jar. It needs no resource loader, so it can not turn into the missing texture. */
     public static Identifier logo(Minecraft game) { return GoreBundledTexture.BADGE.texture(game); }
 
-    private static void drawBoundLogo(Minecraft game, int x, int y, int size) {
+    private static void drawBoundLogo(Minecraft game, int x, int y, int size, boolean world) {
         Identifier logo=GoreBundledTexture.BADGE.texture(game);
         if(logo==null)return;
         int previous = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         // Bind via Minecraft to keep its cache accurate. Only temporary raw state is pushed;
-        // depth testing remains enabled and the translucent badge writes no depth.
+        // depth testing stays as it is. In the world the mark is as solid as the letters: what is drawn
+        // later (glass, water) must neither cover it from behind nor be cut out around its clear corners.
         try {
             game.getTextureManager().bind(logo);
             GL11.glPushAttrib(GL11.GL_TEXTURE_BIT | GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
                     | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
             try {
+                if(world){   // always fully lit: the light of the place would turn the mark black at night
+                    GL13.glActiveTexture(GL13.GL_TEXTURE1);GL11.glDisable(GL11.GL_TEXTURE_2D);GL13.glActiveTexture(GL13.GL_TEXTURE0);
+                }
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
                 GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
-                GL11.glDisable(GL11.GL_ALPHA_TEST);
+                if(world){GL11.glEnable(GL11.GL_ALPHA_TEST);GL11.glAlphaFunc(GL11.GL_GREATER,.1f);}
+                else GL11.glDisable(GL11.GL_ALPHA_TEST);
                 GL11.glEnable(GL11.GL_BLEND);
                 GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
-                GL11.glDepthMask(false);
+                GL11.glDepthMask(world);
                 GL11.glColor4f(1, 1, 1, 1);
                 gg.gore.client.performance.WorldShade.sync();
                 GL11.glBegin(GL11.GL_QUADS);

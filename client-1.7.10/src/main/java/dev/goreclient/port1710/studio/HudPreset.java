@@ -30,7 +30,7 @@ public final class HudPreset {
         Set<String> keys=new HashSet<>();
         java.util.Collections.addAll(keys,"x","y","scale","color","bg","shadow","format");
         if(widget==Widget.CPS)java.util.Collections.addAll(keys,"divider","hideSeconds","caption");
-        if(widget==Widget.CUSTOM_TEXT)keys.add("caption");
+        if(widget.ownText())keys.add("caption");
         for(HudOptions.Control option:HudOptions.menu(widget))keys.add(option.name());
         return keys;
     }

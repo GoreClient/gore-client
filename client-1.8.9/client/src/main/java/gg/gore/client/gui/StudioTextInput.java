@@ -28,6 +28,7 @@ final class StudioTextInput {
         caret = anchor = value.length(); first = 0; ticks = 0;
     }
     void setPlaceholder(String placeholder) { this.placeholder = placeholder; }
+    String placeholder() { return placeholder; }
     boolean isFocused() { return focused; }
     void setFocused(boolean focused) { if (this.focused != focused) ticks = 0; this.focused = focused; }
     void selectAll() { anchor = 0; caret = value.length(); }

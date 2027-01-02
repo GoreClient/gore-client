@@ -129,10 +129,12 @@ public final class StudioConfig {
             color("Glint color", 0xffde203d), field("Intensity", 0, 100, 100, 5),
             field("Items", 0, 1, 1, 1), field("Armor", 0, 1, 1, 1),
             field("Split item strokes", 0, 1, 0, 1), color("Second stroke color", 0xffff7554)),
-        WORLD_COLOR("Color saturation", "Visual", "Adjust world colors without changing the HUD.",
+        WORLD_COLOR("Color grading", "Visual", "Pick a look or set the colors of the world yourself. The HUD stays as it is.",
             field("Saturation", -100, 500, 120, 5),field("Hue rotation",-180,180,0,1),
             field("Contrast",0,200,100,5),field("Exposure",-50,50,0,1),
-            field("Brightness",0,200,100,5)),
+            field("Brightness",0,200,100,5),field("Gamma",50,200,100,5),
+            field("Temperature",-100,100,0,5),field("Tint",-100,100,0,5),field("Vibrance",-100,100,0,5),
+            field("Highlights",-100,100,0,5),field("Shadows",-100,100,0,5),field("Fade",0,100,0,5)),
         PARTICLE_STYLE("Particles", "Visual", "Choose a group to adjust its amount, size, fade and color.",particleFields()),
         ENHANCED_AO("Enhanced AO","Visual","Blend inset faces with neighboring light on Maximum smooth lighting."),
         MODERN_KEYBINDS("Modern Keybind Handling","Controls","Resume held keys when a menu closes."),
@@ -155,8 +157,16 @@ public final class StudioConfig {
             field("Distance",8,64,64,4)),
         HUNGER_SATURATION("Hunger saturation","Interface","Show your hidden saturation as an outline on the hunger bar.",
             field("Preview held food",0,1,1,1),color("Outline color",0xffffc94a),field("Outline opacity",20,100,100,5)),
+        BLOCKHIT_SOUND("Blockhit sound","Interface","Plays a sound when you block a hit with your sword.",
+            field("Sound",0,4,0,1),field("Volume",10,100,60,5),field("Pitch",50,200,100,5)),
         CLEAR_GLASS("Clear glass","World","See straight through glass. It is still there, just not drawn.",
-            field("Glass blocks",0,1,1,1),field("Glass panes",0,1,1,1),field("Stained glass",0,1,0,1));
+            field("Glass blocks",0,1,1,1),field("Glass panes",0,1,1,1),field("Stained glass",0,1,0,1)),
+        NO_PARTICLES("No particles","Visual","Turns off every particle: hits, explosions, smoke, potions and all others."),
+        NO_FOG("No fog","Visual","No fog in the distance. Water, lava and blindness keep theirs."),
+        CUSTOM_SKY("Custom sky","World","Show the sky from your resource pack."),
+        CLIPS("Clips","World","Save the fight you just had, watch it again and make a video of it. Starts with the next world or server you join.",
+            field("Clip length",15,300,60,15),field("Save chat",0,1,0,1),field("Record microphone",0,1,0,1),field("Good moments",0,3,1,1),
+            field("Hits for a combo",2,20,5,1),field("Keep going after",0,15,3,1),field("Most space",0,100,0,5),field("Go on over servers",0,1,0,1));
 
         public final String title, group, help;
         public final Field[] fields;
@@ -283,6 +293,8 @@ public final class StudioConfig {
         } catch(NumberFormatException ex){return fallback;}
     }
     /** Read before the settings are applied, for the key table. */
+    /** The settings file has no word about it yet: a first start, or an action that is new. */
+    static boolean unsavedKey(String key){return !values.containsKey(key);}
     public static int readInt(String key,int fallback,int low,int high){return number(values,key,fallback,low,high);}
     // The rows of the vanilla HUD have their own names since the 12-row layout. The four older groups are left as they were.
     private static String id(Mod m){return m==Mod.VANILLA_HUD?"VANILLA_ROWS":m.name();}
@@ -392,7 +404,7 @@ public final class StudioConfig {
             l.divider=number(in,k+"divider",0,0,3);l.hideSeconds=number(in,k+"hideSeconds",0,0,30);
             l.shadow=Boolean.parseBoolean(in.getProperty(k+"shadow",i==MEDIA?"false":"true"));
             l.caption="";
-            if(i==Widget.CUSTOM_TEXT.ordinal()||i==Widget.CPS.ordinal()){
+            if(Widget.values()[i].ownText()||i==Widget.CPS.ordinal()){
                 String text=in.getProperty(k+"caption","");
                 if(validCaption(text)&&(i!=Widget.CPS.ordinal()||text.length()<=12))l.caption=text;
             }
@@ -437,7 +449,7 @@ public final class StudioConfig {
 
     /** Only advertise controls with a real 1.7.10 path. Keep other IDs reserved. */
     public static boolean defaultEnabled(Mod m,String saved) {
-        return saved==null ? m==Mod.ENHANCED_AO||m==Mod.MODERN_KEYBINDS||m==Mod.VIGNETTE||m==Mod.HIT_DELAY_FIX||m==Mod.CHUNK_FADE||m==Mod.CENTERED_INVENTORY||m==Mod.NAMETAGS||m==Mod.OPTIFINE_CAPES : Boolean.parseBoolean(saved);
+        return saved==null ? m==Mod.ENHANCED_AO||m==Mod.MODERN_KEYBINDS||m==Mod.VIGNETTE||m==Mod.HIT_DELAY_FIX||m==Mod.CHUNK_FADE||m==Mod.CENTERED_INVENTORY||m==Mod.NAMETAGS||m==Mod.CUSTOM_SKY||m==Mod.OPTIFINE_CAPES : Boolean.parseBoolean(saved);
     }
     /** Animations this game already draws. They keep 1.8.9's order in the file. */
     public static boolean reserved(Field field){
@@ -464,7 +476,7 @@ public final class StudioConfig {
             case ENHANCED_AO:
             case HIT_DELAY_FIX: case CHUNK_FADE: case ANIMATIONS:
             case MODERN_KEYBINDS: case VIGNETTE:
-            case PARTY: case PING: case TEAM_TAGGER: case CENTERED_INVENTORY: case TNT_TIMER: case HUNGER_SATURATION: case CLEAR_GLASS: case OPTIFINE_CAPES:
+            case PARTY: case PING: case TEAM_TAGGER: case CENTERED_INVENTORY: case TNT_TIMER: case HUNGER_SATURATION: case CLEAR_GLASS: case BLOCKHIT_SOUND: case CLIPS: case CUSTOM_SKY: case NO_PARTICLES: case NO_FOG: case OPTIFINE_CAPES:
             case CROSSHAIR: case BLUR: case WAYPOINTS: case VANILLA_HUD: return true;
             default: return false;
         }
@@ -498,7 +510,7 @@ public final class StudioConfig {
             if(i==Widget.CPS.ordinal()){
                 next.setProperty(k+"divider",Integer.toString(l.divider));next.setProperty(k+"hideSeconds",Integer.toString(l.hideSeconds));
             }
-            if(i==Widget.CUSTOM_TEXT.ordinal()||i==Widget.CPS.ordinal())next.setProperty(k+"caption",l.caption);
+            if(Widget.values()[i].ownText()||i==Widget.CPS.ordinal())next.setProperty(k+"caption",l.caption);
             l.options.write(next,k,i);
         }
         StringBuilder grid=new StringBuilder(pixels.length);

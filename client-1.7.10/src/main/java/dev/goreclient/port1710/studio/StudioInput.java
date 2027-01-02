@@ -21,6 +21,8 @@ public final class StudioInput {
         EARLIER("Sky back one hour",0),LATER("Sky forward one hour",0),
         TOGGLE_CHAT("Toggle Chat",0),TOGGLE_SCOREBOARD("Toggle Scoreboard",0),
         PING("Party ping",-98 /* middle mouse */),PARTY("Open party",Keyboard.KEY_P),MARK("Mark teammate",Keyboard.KEY_N),
+        CLIP("Save a clip",Keyboard.KEY_F9),RECORD("Start / stop recording",Keyboard.KEY_F10),
+        PAUSE_RECORD("Pause recording",0),MARK_MOMENT("Mark this moment",Keyboard.KEY_F7),
         MEDIA_PLAY("Play / pause music",0),MEDIA_NEXT("Next song",0),MEDIA_PREVIOUS("Previous song",0);
         public final String title;
         public final int defaultKey;
@@ -49,33 +51,54 @@ public final class StudioInput {
 
     private static final Action[] enabledActions={Action.STUDIO,Action.ZOOM,Action.SECOND_ZOOM,Action.LOOK,Action.WAYPOINT,Action.EARLIER,Action.LATER,
         Action.TOGGLE_CHAT,Action.TOGGLE_SCOREBOARD,Action.PING,Action.PARTY,Action.MARK,
+        Action.CLIP,Action.RECORD,Action.PAUSE_RECORD,Action.MARK_MOMENT,
         Action.MEDIA_PLAY,Action.MEDIA_NEXT,Action.MEDIA_PREVIOUS};
     public static Action[] availableActions(){return enabledActions;}
 
     public static void load(){
         SecondKeys.load();
-        for(Action a:actions)a.key=StudioConfig.readInt("keys."+a.name(),a.defaultKey,-100,255);
+        fresh.clear();
+        for(Action a:actions){
+            a.key=StudioConfig.readInt("keys."+a.name(),a.defaultKey,-100,255);
+            if(a.key!=0 && a.key==a.defaultKey && StudioConfig.unsavedKey("keys."+a.name()))fresh.add(a);
+        }
     }
     public static void save(Properties values){
         for(Action a:actions)values.setProperty("keys."+a.name(),Integer.toString(a.key));
         SecondKeys.save(values);
     }
-    public static String conflict(Minecraft game,Action action,int key){
-        if(key==0)return null;
-        for(Action a:enabledActions)if(a!=action && a.key==key && !gives(a))return a.title;
-        for(KeyBinding b:game.options.keyBindings)if(SecondKeys.matches(b,key)
-                // Pick block shares its button with any Gore key, and both happen. Only a ping in a party replaces it, see Pings.takesPick.
-                && b!=game.options.pickItemKey)return game.options==null?"Minecraft":net.minecraft.client.resource.language.I18n.translate(b.getName());
+    /** Gore's own start keys give way to keys the player already has in Minecraft. Once, for keys that were never saved. */
+    private static final java.util.EnumSet<Action> fresh=java.util.EnumSet.noneOf(Action.class);
+    private static void settle(Minecraft game){
+        if(fresh.isEmpty()||game.options.keyBindings==null)return;
+        for(Action a:fresh)if(a!=Action.STUDIO && shares(game,a.key)!=null)a.key=0;
+        fresh.clear();
+    }
+    /** What Minecraft does with this key, or null. Both happen then. Pick block is left out: a ping in a party replaces it. */
+    public static String shares(Minecraft game,int key){
+        if(key==0||game.options==null||game.options.keyBindings==null)return null;
+        for(KeyBinding b:game.options.keyBindings)if(b!=game.options.pickItemKey && SecondKeys.matches(b,key))
+            return net.minecraft.client.resource.language.I18n.translate(b.getName());
         return null;
     }
-    /** The ping starts on middle mouse, which many players want for something else. While it is still there it makes room. */
-    private static boolean gives(Action a){return a==Action.PING && a.key==a.defaultKey;}
-    /** Call after conflict() allowed the key. True when the ping lost its button to this action. */
-    public static boolean assign(Action action,int key){
-        boolean moved=key!=0 && action!=Action.PING && Action.PING.key==key;
-        if(moved)Action.PING.key=0;
-        action.key=key;
-        return moved;
+    /** The buttons for hitting and placing are never given away: one click beside the button would already do it. */
+    public static boolean refuses(Minecraft game,int key){return key==-100||key==-99;}
+    /** The new key always works. Another action of Gore that had it loses it, and is returned. */
+    public static String assign(Action action,int key){
+        String lost=null;
+        if(key!=0)for(Action a:enabledActions)if(a!=action && a.key==key){
+            a.key=0;lost=lost==null?a.title:lost+" and "+a.title;
+        }
+        action.key=key;fresh.remove(action);
+        return lost;
+    }
+    private static boolean macKeys;
+    /** The usual way to fill the screen on a Mac, where F11 belongs to the system: Control, Command and F. */
+    private static void macFullscreen(Minecraft game){
+        if(!gg.gore.menu.PackFolders.MAC)return;
+        boolean now=down(Keyboard.KEY_F)&&(down(Keyboard.KEY_LCONTROL)||down(Keyboard.KEY_RCONTROL))&&(down(Keyboard.KEY_LMETA)||down(Keyboard.KEY_RMETA));
+        if(now&&!macKeys)game.toggleFullscreen();
+        macKeys=now;
     }
     private static final HudVisibility hudVisibility=new HudVisibility();
 
@@ -90,11 +113,11 @@ public final class StudioInput {
     }
 
     public static boolean hideChatHud(){
-        return Action.TOGGLE_CHAT.key!=0 && !hudVisibility.showChat(false);
+        return Action.TOGGLE_CHAT.key!=0 && !hudVisibility.showChat(false) || dev.goreclient.port1710.clips.Replay.hides(dev.goreclient.port1710.clips.Project.CHAT);
     }
 
     public static boolean showScoreboardHud(){
-        return Action.TOGGLE_SCOREBOARD.key==0 || hudVisibility.showSidebar();
+        return (Action.TOGGLE_SCOREBOARD.key==0 || hudVisibility.showSidebar()) && !dev.goreclient.port1710.clips.Replay.hides(dev.goreclient.port1710.clips.Project.BOARD);
     }
 
     // Successful vanilla mouse-lock tail only: restore levels, never a press queue.
@@ -120,6 +143,8 @@ public final class StudioInput {
     }
     public static void tick(Minecraft game){
         if(game.options==null){resetZoom();return;}
+        settle(game);
+        macFullscreen(game);
         if(Mod.ZOOM.enabled && lens.bindings(Action.ZOOM.key,Action.SECOND_ZOOM.key,Mod.ZOOM.get(2)==1)){
             zoom=false;zoomEdge=false;
         }
@@ -131,6 +156,7 @@ public final class StudioInput {
             boolean enabled=a==Action.STUDIO || (a==Action.EARLIER||a==Action.LATER)&&Mod.TIME.enabled || a==Action.WAYPOINT&&Mod.WAYPOINTS.enabled
                 || (a==Action.ZOOM||a==Action.SECOND_ZOOM)&&Mod.ZOOM.enabled || a==Action.LOOK&&Mod.FREELOOK.enabled
                 || a==Action.PING&&Mod.PING.enabled || a==Action.PARTY&&Mod.PARTY.enabled || a==Action.MARK&&Mod.TEAM_TAGGER.enabled
+                || (a==Action.CLIP||a==Action.RECORD||a==Action.PAUSE_RECORD||a==Action.MARK_MOMENT)&&Mod.CLIPS.enabled
                 || a.ordinal()>=Action.MEDIA_PLAY.ordinal()&&dev.goreclient.port1710.hud.HudProfiles.get().enabled(dev.goreclient.port1710.hud.HudProfiles.Widget.MEDIA);
             boolean current=enabled && down(a.key);
             boolean edge=current && !a.pressed;
@@ -152,6 +178,10 @@ public final class StudioInput {
                 case MARK:
                     if(play&&edge)dev.goreclient.port1710.party.TeamTagger.toggle(game);
                     break;
+                case CLIP: if(play&&edge)dev.goreclient.port1710.clips.Moment.clip(game);break;
+                case RECORD: if(play&&edge)dev.goreclient.port1710.clips.Moment.record(game);break;
+                case PAUSE_RECORD: if(play&&edge)dev.goreclient.port1710.clips.Moment.pause(game);break;
+                case MARK_MOMENT: if(play&&edge)dev.goreclient.port1710.clips.Moment.mark(game);break;
                 case MEDIA_PLAY: if(play&&edge)dev.goreclient.port1710.hud.media.MediaWatcher.toggle();break;
                 case MEDIA_NEXT: if(play&&edge)dev.goreclient.port1710.hud.media.MediaWatcher.next();break;
                 case MEDIA_PREVIOUS: if(play&&edge)dev.goreclient.port1710.hud.media.MediaWatcher.previous();break;
@@ -185,7 +215,7 @@ public final class StudioInput {
         zoomEdge=false;
         zoom=lens.active()||lens.factor()!=1;
     }
-    public static float magnification(){return lens.factor();}
+    public static float magnification(){return dev.goreclient.port1710.clips.Replay.zoom(lens.factor());}
     public static float aimScale(){return lens.sensitivity(Mod.ZOOM.get(1)==1,Mod.ZOOM.get(7));}
     public static int wheel(Minecraft game,int delta){
         if(dev.goreclient.port1710.party.Pings.wheel(delta))return 0;

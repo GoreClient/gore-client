@@ -176,6 +176,15 @@ fn icon(p: &Painter, tex: &TextureHandle, cell: usize, r: Rect, color: Color32, 
     m.translate(shift * k);
     p.add(m);
 }
+/// A framed picture. The sun rises and turns red.
+fn picture_icon(p: &Painter, r: Rect, hot: f32, color: Color32) {
+    let k = r.width() / 34.;
+    let at = |x: f32, y: f32| r.min + vec2(x, y) * k;
+    p.circle_filled(at(12., 15. - 2.5 * hot), 2.6 * k, blend(color, RED, hot));
+    let line = Stroke::new(2.2 * k, color);
+    p.add(Shape::line(vec![at(4., 25.), at(13., 17.5), at(18., 22.), at(23., 15.), at(30., 23.5)], line));
+    p.rect_stroke(Rect::from_min_max(at(3., 6.), at(31., 28.)), 0, line, StrokeKind::Inside);
+}
 /// What is in the vial. `hot` raises it.
 fn vial_blood(p: &Painter, r: Rect, hot: f32, t: f32, color: Color32) {
     let k = r.width() / 34.;
@@ -285,6 +294,7 @@ impl Launcher {
         self.page = page;
         self.forget = None;
         self.menu = None;
+        self.shots.leave();
         if self.idle() {
             self.status.clear();
         }
@@ -335,13 +345,13 @@ impl Launcher {
         let usable = shown > 0.6;
         ui.scope(|ui| {
             ui.set_opacity(shown);
-            for (i, (name, page)) in [("Home", Page::Home), ("Mods", Page::Mods), ("Settings", Page::Settings)].into_iter().enumerate() {
+            for (i, (name, page)) in [("Home", Page::Home), ("Mods", Page::Mods), ("Shots", Page::Shots), ("Settings", Page::Settings)].into_iter().enumerate() {
                 let r = Rect::from_min_size(full.min + vec2(0., 186. + i as f32 * 98.), vec2(92., 80.));
                 let res = ui.interact(r, Id::new(("nav", i)), if usable { Sense::click() } else { Sense::hover() })
                     .on_hover_cursor(CursorIcon::PointingHand);
                 res.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, self.page == page, name));
                 let on = self.page == page;
-                let hot = ease(ui, res.id.with("hot"), res.hovered(), if i == 2 { 0.7 } else { 0.3 });
+                let hot = ease(ui, res.id.with("hot"), res.hovered(), if i == 3 { 0.7 } else { 0.3 });
                 let color = blend(SOFT, WHITE, if on { 1. } else { hot * 1.5 });
                 let mark = ease(ui, res.id.with("on"), on, 0.22);
                 if mark > 0. {
@@ -363,6 +373,7 @@ impl Launcher {
                         vial_blood(p, b, hot, t, Color32::from_rgb(184, 15, 22));
                         icon(p, tex, 2, b, color, 0., mid, Vec2::ZERO);
                     }
+                    2 => picture_icon(p, b, hot, color),
                     _ => icon(p, tex, 3, b, color, 4.19 * hot, mid, Vec2::ZERO),
                 }
                 p.text(pos2(r.center().x, r.top() + 60.), Align2::CENTER_CENTER, name, head(21.), color);
@@ -717,6 +728,7 @@ impl Launcher {
     fn sheet(&mut self, ui: &mut Ui, full: Rect, k: f32, owner: windows_sys::Win32::Foundation::HWND) {
         let title = match self.page {
             Page::Mods => "Mods",
+            Page::Shots => "Screenshots",
             Page::Settings => "Settings",
             _ => "Accounts",
         };
@@ -730,6 +742,7 @@ impl Launcher {
                 ui.set_clip_rect(r.expand2(vec2(8., 4.)));
                 match self.page {
                     Page::Mods => self.mods(ui, owner),
+                    Page::Shots => self.shots.page(ui, &mut self.status),
                     Page::Settings => self.settings(ui),
                     _ => { ui.add_enabled_ui(self.idle(), |ui| self.accounts_page(ui)); }
                 }

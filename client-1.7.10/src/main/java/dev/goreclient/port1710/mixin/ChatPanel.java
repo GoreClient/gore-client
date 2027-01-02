@@ -104,6 +104,7 @@ abstract class ChatPanel implements ChatHistoryScreen.Source {
     @Inject(method="addMessage(Lnet/minecraft/text/Text;IIZ)V",at=@At("HEAD"))
     private void gore$beforeLines(Text message,int id,int ticks,boolean refresh,CallbackInfo ci){
         gore$newestBefore=trimmedMessages.isEmpty()?null:trimmedMessages.get(0);
+        if(!refresh)dev.goreclient.port1710.clips.Moment.said(message.getString());
     }
     @Inject(method="addMessage(Lnet/minecraft/text/Text;IIZ)V",at=@At("RETURN"))
     private void gore$afterLines(Text message,int id,int ticks,boolean refresh,CallbackInfo ci){

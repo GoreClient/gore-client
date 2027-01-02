@@ -14,7 +14,10 @@ public final class PackSky {
     public static void reload(final net.minecraft.client.resource.manager.ResourceManager manager) {
         PACK.reload(path -> manager.getResource(new net.minecraft.client.resource.Identifier("minecraft",path)).asStream(),new Textures(),ENABLED);
     }
-    public static boolean active() {return PACK.count!=0;}
+    public static boolean active() {return PACK.count!=0 && dev.goreclient.port1710.studio.StudioConfig.Mod.CUSTOM_SKY.enabled;}
+    private static boolean floor;
+    /** Whether the sky that was just drawn goes on below the horizon. */
+    public static boolean floor() {return floor;}
 
     public static boolean draw(net.minecraft.client.world.ClientWorld world,float delta,boolean customTime) {
         long now=world.getTimeOfDay(), day=Math.floorDiv(now,24000L);
@@ -22,6 +25,7 @@ public final class PackSky {
         double tick=customTime ? SkyLayer.displayedTick(angle) : Math.floorMod(now,24000L)+(double)delta;
         if(tick>=24000) {tick-=24000;day++;}
         boolean pushed=false;
+        floor=false;
         try {
             for(int i=0;i<PACK.count;i++) {
                 SkyPack.Entry e=PACK.layers[i];
@@ -36,6 +40,7 @@ public final class PackSky {
                     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
                     glDisable(GL_CULL_FACE);
                 }
+                floor|=e.floor;
                 glBindTexture(GL_TEXTURE_2D,e.id);
                 blend(layer.blend,alpha);
                 glPushMatrix();

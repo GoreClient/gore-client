@@ -113,10 +113,12 @@ public final class StudioConfig {
         WEATHER("Weather", "Visual", "Set local rain, snow and storm intensity. Zero clears the sky.",
             field("Precipitation", 0, 100, 0, 5), field("Thunder", 0, 100, 0, 5)),
         PARTICLE_STYLE("Particles", "Visual", "Choose a group to adjust its amount, size, fade and color.",particleFields()),
-        WORLD_COLOR("Color saturation", "Visual", "Adjust world colors without changing the HUD.",
+        WORLD_COLOR("Color grading", "Visual", "Pick a look or set the colors of the world yourself. The HUD stays as it is.",
             field("Saturation", -100, 500, 120, 5),field("Hue rotation",-180,180,0,1),
             field("Contrast",0,200,100,5),field("Exposure",-50,50,0,1),
-            field("Brightness",0,200,100,5)),
+            field("Brightness",0,200,100,5),field("Gamma",50,200,100,5),
+            field("Temperature",-100,100,0,5),field("Tint",-100,100,0,5),field("Vibrance",-100,100,0,5),
+            field("Highlights",-100,100,0,5),field("Shadows",-100,100,0,5),field("Fade",0,100,0,5)),
         VANILLA_HUD("Vanilla HUD","Interface","Move all status icons together or adjust individual rows.",vanillaHudFields()),
         ITEM_POSE("Item positions","Visual","Adjust each first-person item group separately. Maps keep their own pose.",itemPoseFields()),
         ENCHANT_LEVELS("Numeric enchantments","Interface","Show enchantment levels as numbers.",
@@ -155,8 +157,16 @@ public final class StudioConfig {
             field("Fill opacity",0,100,0,5)),
         HUNGER_SATURATION("Hunger saturation","Interface","Show your hidden saturation as an outline on the hunger bar.",
             field("Preview held food",0,1,1,1),color("Outline color",0xffffc94a),field("Outline opacity",20,100,100,5)),
+        BLOCKHIT_SOUND("Blockhit sound","Interface","Plays a sound when you block a hit with your sword.",
+            field("Sound",0,4,0,1),field("Volume",10,100,60,5),field("Pitch",50,200,100,5)),
         CLEAR_GLASS("Clear glass","World","See straight through glass. It is still there, just not drawn.",
-            field("Glass blocks",0,1,1,1),field("Glass panes",0,1,1,1),field("Stained glass",0,1,0,1));
+            field("Glass blocks",0,1,1,1),field("Glass panes",0,1,1,1),field("Stained glass",0,1,0,1)),
+        NO_PARTICLES("No particles","Visual","Turns off every particle: hits, explosions, smoke, potions and all others."),
+        NO_FOG("No fog","Visual","No fog in the distance. Water, lava and blindness keep theirs."),
+        CUSTOM_SKY("Custom sky","World","Show the sky from your resource pack."),
+        CLIPS("Clips","World","Save the fight you just had, watch it again and make a video of it. Starts with the next world or server you join.",
+            field("Clip length",15,300,60,15),field("Save chat",0,1,0,1),field("Record microphone",0,1,0,1),field("Good moments",0,3,1,1),
+            field("Hits for a combo",2,20,5,1),field("Keep going after",0,15,3,1),field("Most space",0,100,0,5),field("Go on over servers",0,1,0,1));
 
         public final String title, group, help;
         public final Field[] fields;
@@ -260,8 +270,10 @@ public final class StudioConfig {
         for(int i=4;i<11;i++){ pixels[7*15+i]=true;pixels[i*15+7]=true; }
     }
     /** The party list has several lines, so it starts beside the column instead of on top of the chat. */
-    private static int homeX(int i){return i==MEDIA?8192:i==Widget.PARTY.ordinal()?160:8;}
-    private static int homeY(int i){return i==MEDIA?1:i==Widget.PARTY.ordinal()?8:8+12*i;}
+    /** From here on the first column would run off a small window. */
+    private static final int SECOND=Widget.HEALTH.ordinal();
+    private static int homeX(int i){return i==MEDIA?8192:i>=SECOND?160:i==Widget.PARTY.ordinal()?160:8;}
+    private static int homeY(int i){return i==MEDIA?1:i>=SECOND?68+12*(i-SECOND):i==Widget.PARTY.ordinal()?8:8+12*i;}
     public static Layout layout(Widget widget) {
         return layouts[gg.gore.client.hud.HudProfiles.get().current().ordinal()][widget.ordinal()];
     }
@@ -270,7 +282,7 @@ public final class StudioConfig {
         return layouts[profile.ordinal()][widget.ordinal()];
     }
 
-    private static boolean defaultMod(Mod mod){return mod==Mod.HIT_DELAY_FIX||mod==Mod.MODERN_KEYBINDS||mod==Mod.VIGNETTE||mod==Mod.RAW||mod==Mod.CHUNK_FADE||mod==Mod.CENTERED_INVENTORY||mod==Mod.NAMETAGS||mod==Mod.OPTIFINE_CAPES;}
+    private static boolean defaultMod(Mod mod){return mod==Mod.HIT_DELAY_FIX||mod==Mod.MODERN_KEYBINDS||mod==Mod.VIGNETTE||mod==Mod.RAW||mod==Mod.CHUNK_FADE||mod==Mod.CENTERED_INVENTORY||mod==Mod.NAMETAGS||mod==Mod.CUSTOM_SKY||mod==Mod.OPTIFINE_CAPES;}
 
     static Properties normalizeStudioFile(Properties in,boolean legacyChunkFade){
         if(in.containsKey(Mod.CHUNK_FADE.name()))return normalize(in);
@@ -288,6 +300,8 @@ public final class StudioConfig {
         if(saved==null)saved=normalize(new Properties());
         return saved;
     }
+    /** The settings file has no word about it yet: a first start, or an action that is new. */
+    static boolean unsavedKey(String key){return disk!=null&&!disk.properties.containsKey(key);}
     public static int readInt(String key,int fallback,int low,int high){
         return number(baseline(),key,fallback,low,high);
     }
@@ -351,7 +365,7 @@ public final class StudioConfig {
                 put(out,k+"divider",number(in,k+"divider",0,0,3));
                 put(out,k+"hideSeconds",number(in,k+"hideSeconds",0,0,30));
             }
-            if(i==Widget.CPS.ordinal()||i==Widget.CUSTOM_TEXT.ordinal()){
+            if(i==Widget.CPS.ordinal()||Widget.values()[i].ownText()){
                 String caption=in.getProperty(k+"caption","");
                 if(caption.length()>(i==Widget.CPS.ordinal()?12:64)||caption.indexOf('§')>=0
                     ||caption.codePoints().anyMatch(ch->Character.isISOControl(ch)||ch>=0xd800&&ch<=0xdfff))
@@ -479,7 +493,7 @@ public final class StudioConfig {
         }
         for(int p=0;p<layouts.length;p++)for(int i=0;i<layouts[p].length;i++){
             Layout l=layouts[p][i];String k="hud."+p+"."+i+".";
-            if(i==Widget.CPS.ordinal()||i==Widget.CUSTOM_TEXT.ordinal())next.setProperty(k+"caption",l.caption);
+            if(i==Widget.CPS.ordinal()||Widget.values()[i].ownText())next.setProperty(k+"caption",l.caption);
             l.options.write(next,k,i);
             put(next,k+"x",l.x);put(next,k+"y",l.y);
             put(next,k+"scale",l.scale);put(next,k+"color",l.color);

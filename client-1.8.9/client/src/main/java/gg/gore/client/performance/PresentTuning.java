@@ -28,7 +28,8 @@ public final class PresentTuning {
                 alpha.setAccessible(true);
                 alpha.setBoolean(surface, false);
             }
-            if (RenderOptions.Startup.EXCLUSIVE.enabled() && !"false".equals(System.getProperty("gore.present.exclusive"))) {
+            // On a Mac this would take the whole screen away. The normal way gives the game a desktop of its own.
+            if (!gg.gore.menu.PackFolders.MAC && RenderOptions.Startup.EXCLUSIVE.enabled() && !"false".equals(System.getProperty("gore.present.exclusive"))) {
                 sdl.getMethod("setExclusiveFullscreen", boolean.class).invoke(display, true);
                 if (fullscreen) sdl.getMethod("setFullscreen", boolean.class).invoke(display, true);
             }

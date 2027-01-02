@@ -37,7 +37,7 @@ public final class VanillaHudLayout {
     private VanillaHudLayout(){}
 
     public static boolean visible(int group){
-        return !Mod.VANILLA_HUD.enabled||Mod.VANILLA_HUD.get(group*STRIDE)!=0;
+        return (!Mod.VANILLA_HUD.enabled||Mod.VANILLA_HUD.get(group*STRIDE)!=0)&&!dev.goreclient.port1710.clips.Replay.hidesBar(group);
     }
 
     public static boolean begin(int group,Window window){

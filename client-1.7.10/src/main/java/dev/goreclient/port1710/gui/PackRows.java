@@ -41,7 +41,7 @@ public final class PackRows {
     private PackPreview preview;
     private Identifier picture;
 
-    public PackRows(ResourcePacksScreen screen){this.screen=screen;PackFolders.start(directory());}
+    public PackRows(ResourcePacksScreen screen){this.screen=screen;PackFolders.start(directory(),7);}
     private File directory(){return game.getResourcePacks().getDirectory();}
 
     /** A row that is not one of the game's own. */

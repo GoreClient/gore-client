@@ -185,7 +185,7 @@ const PERFORMANCE: [(&str, &str); 11] = [
     ("worldScale", "worldScale"),
     ("tallGrass", "tallGrass"),
 ];
-const CAPES: [&str; 10] = ["off", "bloodline", "ember", "ash", "classic", "ketchup", "coach", "freewave", "grapes", "bleood"];
+const CAPES: [&str; 11] = ["off", "bloodline", "ember", "ash", "classic", "ketchup", "coach", "freewave", "grapes", "bleood", "gore"];
 
 /// A number as the games write it: no plus sign, no zeros in front.
 fn whole(text: &str) -> Option<i32> {
@@ -429,7 +429,13 @@ fn first_place(widget: &str) -> String {
     if widget == "MEDIA" {
         return "8192,1".into(); // the right edge
     }
-    format!("8,{}", 8 + 12 * table().widgets.get(widget).map_or(0, |w| w.place[MODERN]))
+    let place = |name: &str| table().widgets.get(name).map(|w| w.place[MODERN]);
+    let at = place(widget).unwrap_or(0);
+    // The first column is full at this one, the rest goes beside it.
+    if let Some(second) = place("HEALTH").filter(|s| at >= *s) {
+        return format!("160,{}", 68 + 12 * (at - second));
+    }
+    format!("8,{}", 8 + 12 * at)
 }
 /// Settings that a game takes out of its file to mean "back to normal" or "deleted".
 fn removable(key: &str) -> bool {
@@ -663,7 +669,7 @@ impl Side {
                     found.push((format!("s.hud.{layout}.{widget}.pos"), Some(place)));
                     let extra: &[&str] = match widget.as_str() {
                         "CPS" => &["divider", "hideSeconds", "caption"],
-                        "CUSTOM_TEXT" => &["caption"],
+                        w if w.starts_with("CUSTOM_TEXT") => &["caption"],
                         _ => &[],
                     };
                     for f in ["scale", "color", "bg", "shadow", "format"].iter().chain(extra) {

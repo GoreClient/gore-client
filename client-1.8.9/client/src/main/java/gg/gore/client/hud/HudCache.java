@@ -32,7 +32,7 @@ public final class HudCache {
      * skipped this frame.
      */
     public static boolean begin(Minecraft game) {
-        if (!ENABLED || !GLX.useFramebufferObjects || !game.options.fboEnable || game.width <= 0 || game.height <= 0) {
+        if (!ENABLED || gg.gore.client.clips.Replay.active() || !GLX.useFramebufferObjects || !game.options.fboEnable || game.width <= 0 || game.height <= 0) {
             return false;
         }
         if (target == null) {

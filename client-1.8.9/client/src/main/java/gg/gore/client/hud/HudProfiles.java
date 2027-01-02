@@ -22,11 +22,21 @@ public final class HudProfiles {
         BIOME("Biome"), ENTITIES("Entity count"), CLOCK("Local clock"), GAME_CLOCK("World clock"),
         SESSION("Play time"), SERVER("Server name"), RESOURCE_PACK("Resource pack"),
         HELD_COUNT("Held item count"), FREE_SLOTS("Inventory space"), DAY("World day"), CHUNK("Chunk position"), CUSTOM_TEXT("Custom text"), PARTY("Party members"),
-        MEDIA("Media player", true);
+        MEDIA("Media player", true), HEALTH("Health"),
+        CUSTOM_TEXT_2("Custom text 2"), CUSTOM_TEXT_3("Custom text 3"), CUSTOM_TEXT_4("Custom text 4"), CUSTOM_TEXT_5("Custom text 5"), CUSTOM_TEXT_6("Custom text 6"), CUSTOM_TEXT_7("Custom text 7"), CUSTOM_TEXT_8("Custom text 8"), REACH("Reach");
         // Append only: layout keys in StudioConfig use the original ordinals.
 
         public final String label;
         final boolean live;
+
+        /** One of the player's own texts. */
+        public boolean ownText() { return this == CUSTOM_TEXT || ordinal() >= CUSTOM_TEXT_2.ordinal() && ordinal() <= CUSTOM_TEXT_8.ordinal(); }
+
+        /** The next own text is offered once the one before it is on. */
+        public boolean offered() {
+            if (this == CUSTOM_TEXT || !ownText() || INSTANCE.enabled(this)) return true;
+            return INSTANCE.enabled(this == CUSTOM_TEXT_2 ? CUSTOM_TEXT : values()[ordinal() - 1]);
+        }
 
         Widget(String label) {
             this(label, false);

@@ -65,12 +65,27 @@ abstract class TabPanel {
     private int gore1710$name(TextRenderer font,String text,int x,int y,int color) {
         String name=gore1710$rawName;gore1710$rawName=null;
         Minecraft game=Minecraft.getInstance();
-        if(PeerMark.showBadge()&&text!=null&&x+font.getWidth(text)+10<=gore1710$rowRight-26&&GoreCloudCosmetics.tabBadge(game,name)){
+        if(PeerMark.showBadge()&&text!=null&&GoreCloudCosmetics.tabBadge(game,name,text)){
             if(Mod.TAB.enabled){
                 gore1710$push();
                 try{PeerMark.draw(game,x,y,8);}finally{GL11.glPopMatrix();}
             }else PeerMark.draw(game,x,y,8);
             x+=10;
+            // Full servers have narrow columns. The name is made narrower there, so it stays clear of the ping and the score.
+            int width=font.getWidth(text),room=gore1710$rowRight-(game.world.getScoreboard().getDisplayObjective(0)==null?13:26)-x;
+            if(width>room&&room>0){
+                float narrow=room/(float)width;
+                GL11.glPushMatrix();
+                try{
+                    if(Mod.TAB.enabled)gore1710$push();
+                    try{
+                        GL11.glTranslatef(x,0,0);GL11.glScalef(narrow,1f,1f);
+                        if(!Mod.TAB.enabled)return font.drawWithShadow(text,0,y,color);
+                        int shade=StudioColors.tintText(color,Mod.TAB.get(9));
+                        return Mod.TAB.get(8)==0?font.draw(text,0,y,shade):font.drawWithShadow(text,0,y,shade);
+                    }finally{if(Mod.TAB.enabled)GL11.glPopMatrix();}
+                }finally{GL11.glPopMatrix();}
+            }
         }
         return gore1710$listText(font,text,x,y,color);
     }

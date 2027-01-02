@@ -30,7 +30,7 @@ abstract class PackSkyMixin {
     // The later opaque vanilla void/dark plane would paint over the six-face pack sky.
     // Preserve existing lower sky draws and state, but suppress color writes while a pack layer is visible.
     @Unique private boolean gore$maskLowerDraw() {
-        if (!gore$packDrew) return false;
+        if (!gore$packDrew || !PackSky.floor()) return false;
         GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT);
         GL11.glColorMask(false, false, false, false);
         return true;

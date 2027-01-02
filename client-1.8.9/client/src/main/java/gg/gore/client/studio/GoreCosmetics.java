@@ -18,7 +18,8 @@ public final class GoreCosmetics {
         EMBER("ember", "Ember", GoreBundledTexture.EMBER),
         ASH("ash", "Ash", GoreBundledTexture.ASH),
         CLASSIC("classic", "Classic", GoreBundledTexture.CLASSIC),
-        COACH("coach", "Coach", GoreBundledTexture.COACH);
+        COACH("coach", "Coach", GoreBundledTexture.COACH),
+        GORE("gore", "Gore", GoreBundledTexture.GORE);
 
         private final String key;
         public final String label;

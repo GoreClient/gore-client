@@ -62,7 +62,7 @@ final class PackLibraryScreen extends IronScreen {
         syncActivePacks(live);
         updateList();
         sorted=PackFolders.sorted(minecraft.getResourcePacks().getDirectory());
-        PackFolders.start(minecraft.getResourcePacks().getDirectory());
+        PackFolders.start(minecraft.getResourcePacks().getDirectory(),8);
         if(!matched){matched=true;matching();}
     }
     private List<String> livePacks(){
@@ -92,8 +92,9 @@ final class PackLibraryScreen extends IronScreen {
     }
     private void folder(){
         boolean other=view==2;
-        java.io.File dir=other&&!client.folders.isEmpty()?client.folders.get(0):minecraft.getResourcePacks().getDirectory();
-        try{java.awt.Desktop.getDesktop().open(dir);say(other?"Opened "+shown(client.name)+".":"Put packs in the folder, then press F5 here.");}
+        java.io.File dir=other&&!client.folders.isEmpty()?client.opens():minecraft.getResourcePacks().getDirectory();
+        if(dir==null){say(shown(client.name)+" has no pack folder for 1.8.9 here.");return;}
+        try{PackFolders.open(dir);say(other?"Opened "+shown(client.name)+".":"Put packs in the folder, then press F5 here.");}
         catch(Exception|LinkageError wrong){say("Could not open "+dir.getAbsolutePath());}
     }
     private void refresh(){
@@ -298,7 +299,7 @@ final class PackLibraryScreen extends IronScreen {
         confirm=false;warned=false;
     }
     @Override boolean typed(char ch,int key){
-        if(key==Keyboard.KEY_F5){refresh();forget();if(view==2)show(mine()?0:1,null);PackFolders.start(minecraft.getResourcePacks().getDirectory());return true;}
+        if(key==Keyboard.KEY_F5){refresh();forget();if(view==2)show(mine()?0:1,null);PackFolders.start(minecraft.getResourcePacks().getDirectory(),8);return true;}
         if(preview!=null)return key!=Keyboard.KEY_TAB&&!enter(key);
         if(focus!=null&&focus.startsWith("use:")&&ctrl()&&(key==Keyboard.KEY_UP||key==Keyboard.KEY_DOWN)){
             drag=selected.indexOf(focus.substring(4));

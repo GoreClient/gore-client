@@ -50,7 +50,7 @@ abstract class PlayerLabel {
         if(actor==PeerMark.scope&&gore1710$badge(game,actor,value,style)){
             NameTags.pose();
             int size=style?Mod.NAMETAGS.get(3):12,pad=style?Mod.NAMETAGS.get(8):1;
-            PeerMark.draw(game,-font.getWidth(value)/2-size-pad-1,up+4-size/2,size);
+            PeerMark.draw(game,-font.getWidth(value)/2-size-pad-1,up+4-size/2,size,true);
             GL11.glPopMatrix();
         }
         NameTags.end();
@@ -101,7 +101,7 @@ abstract class PlayerLabel {
         if(gore1710$badge(game,actor,text,style)){
             int size=style?Mod.NAMETAGS.get(3):12;
             int pad=style?Mod.NAMETAGS.get(8):1;
-            PeerMark.draw(game,x-size-pad-1,y+4-size/2,size);
+            PeerMark.draw(game,x-size-pad-1,y+4-size/2,size,true);
         }
         return end;
     }

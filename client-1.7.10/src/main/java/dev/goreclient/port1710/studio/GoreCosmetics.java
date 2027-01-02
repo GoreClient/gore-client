@@ -18,7 +18,8 @@ public final class GoreCosmetics {
         EMBER("ember", "Ember"),
         ASH("ash", "Ash"),
         CLASSIC("classic", "Classic"),
-        COACH("coach", "Coach");
+        COACH("coach", "Coach"),
+        GORE("gore", "Gore");
 
         private final String key;
         public String shareKey(){return key;}

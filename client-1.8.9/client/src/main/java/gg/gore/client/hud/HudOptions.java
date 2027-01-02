@@ -44,6 +44,8 @@ public final class HudOptions {
         SAT_DECIMALS("Decimals",0,0,5,""), SAT_ZEROS("Trailing zeros",false), SAT_COLORS("Color by amount",false),
         SAT_EMPTY("Empty color",0xffaa2121), SAT_LOW("Low color",0xffff4242), SAT_MEDIUM("Medium color",0xffffff99),
         SAT_HIGH("High color",0xffbaffa1), SAT_HIGHEST("Highest color",0xffdfffdf),
+        HP_SHOW_DECIMALS("Show decimals",true), HP_DECIMALS("Decimals",4,1,5,""), HP_GOLDEN("Add golden hearts",false), HP_LABEL("Show label",false),
+        RC_DECIMALS("Decimals",2,0,4,""), RC_UNIT("Show \"blocks\"",true), RC_HIDE("Back to 0 after",0,0,30," s"),
         MEDIA_ART("Album art",true), MEDIA_CONCENTRIC("Match corners",true), MEDIA_ART_CORNER("Art corners",6,0,19," px"),
         MEDIA_PREFER("Prefer music apps",true), MEDIA_CLEAN("Clean title",true),
         MEDIA_SCROLL("Title scroll","Loop","Back and forth"), MEDIA_BUTTONS("Button style","Classic","Material"),
@@ -102,6 +104,8 @@ public final class HudOptions {
         group(Widget.FREE_SLOTS,Control.HIDE_EMPTY,Control.PREFIX,Control.ONLY_HOTBAR);
         group(Widget.SERVER,Control.SINGLE);
         group(Widget.SATURATION,range(Control.SAT_DECIMALS,Control.SAT_HIGHEST));
+        group(Widget.REACH,range(Control.RC_DECIMALS,Control.RC_HIDE));
+        group(Widget.HEALTH,range(Control.HP_SHOW_DECIMALS,Control.HP_LABEL));
         for(Widget w:new Widget[]{Widget.SESSION,Widget.ENTITIES,Widget.RESOURCE_PACK,Widget.GAME_CLOCK,Widget.DAY,Widget.CHUNK})group(w,Control.PREFIX);
     }
     private static Control[] range(Control first,Control last){

@@ -68,11 +68,11 @@ public final class HudOverlay {
                 && !game.options.hideGui && !game.options.debugEnabled && camera != null && game.world != null && MediaCard.visible(game))
             drawWidget(game,text,Widget.MEDIA,Widget.MEDIA.label,new Window(game,game.width,game.height),delta,prepared);
         if (active.length == 0 || game.options.hideGui || game.options.debugEnabled || game.screen != null
-                || camera == null || game.world == null || game.player == null) {
+                || camera == null || game.world == null || game.player == null || dev.goreclient.port1710.clips.Replay.hides(dev.goreclient.port1710.clips.Project.MODS)) {
             current=null;
             return;
         }
-        long now = System.nanoTime();
+        long now = dev.goreclient.port1710.clips.Replay.nanos();
         int revision=0;
         for(Widget widget:active)revision=revision*31+StudioConfig.layout(widget).revision;
         boolean reset=active!=current||layoutRevision!=revision||world.get()!=game.world;
@@ -84,7 +84,7 @@ public final class HudOverlay {
         for(Widget widget:active){
             int index=widget.ordinal();
             Layout style=StudioConfig.layout(widget);
-            if(reset||widget==Widget.CPS||now-nextSample[index]>=0){
+            if(reset||widget==Widget.CPS||widget==Widget.HEALTH||widget==Widget.REACH||now-nextSample[index]>=0){
                 nextSample[index]=now+style.options.get(RATE)*1000000L;
                 if(style.options.on(GRAPH))MetricGraph.sample(widget,style.options,game,now);
                 labels[index]=label(widget,game,camera,now);
@@ -100,7 +100,7 @@ public final class HudOverlay {
         layoutRevision=revision;
         for(Widget widget:active){
             String label=labels[widget.ordinal()];
-            if(label.isEmpty()||widget==Widget.MEDIA&&!MediaCard.visible(game))continue;
+            if(label.isEmpty()||dev.goreclient.port1710.clips.Replay.hides(widget.name())||widget==Widget.MEDIA&&!MediaCard.visible(game))continue;
             Layout style=StudioConfig.layout(widget);
             if(compactText(widget,style,label)){
                 int x=Math.min(style.x,Math.max(0,width-text.getWidth(label)));
@@ -318,7 +318,11 @@ public final class HudOverlay {
         if(o.on(AXIS_COLORS)||o.on(DURABILITY)||widget==Widget.ARMOR&&armorGraphics(o))value=value.replace("   ","   "+prefix);
         return prefix+value.replace("\n","\n"+prefix);
     }
+    /** The words alone, without the style, for a clip. */
+    public static String said(Widget widget,Minecraft game,Entity camera,long now){return rawLabel(widget,game,camera,now,StudioConfig.layout(widget).options);}
     private static String rawLabel(Widget widget,Minecraft game,Entity camera,long now,HudOptions o){
+        String then=dev.goreclient.port1710.clips.Replay.hud(widget.name());
+        if(then!=null)return then;
         int slots=o.on(ONLY_HOTBAR)?9:36;
         switch (widget) {
             case FPS:
@@ -398,7 +402,8 @@ public final class HudOverlay {
             case CLOCK:
                 java.time.LocalTime local = java.time.LocalTime.now();
                 return HudWidgetMath.clock(local.getHour(),local.getMinute(),local.getSecond(),StudioConfig.layout(widget).format);
-            case CUSTOM_TEXT:
+            case CUSTOM_TEXT: case CUSTOM_TEXT_2: case CUSTOM_TEXT_3: case CUSTOM_TEXT_4:
+            case CUSTOM_TEXT_5: case CUSTOM_TEXT_6: case CUSTOM_TEXT_7: case CUSTOM_TEXT_8:
                 return StudioConfig.layout(widget).caption;
             case PARTY:
                 return dev.goreclient.port1710.party.Party.hudText();
@@ -434,6 +439,11 @@ public final class HudOverlay {
                 int empty = 0;
                 if(game.player != null) for(int slot=0;slot<slots;slot++) if(game.player.inventory.getItem(slot)==null) empty++;
                 return o.on(HIDE_EMPTY)&&empty==0?"":(o.on(PREFIX)?"Free slots  ":"")+empty+"/"+slots;
+            case HEALTH:
+                return game.player==null?"":HealthNumber.text(game.player.getHealth(),game.player.getAbsorption(),
+                    o.on(HP_SHOW_DECIMALS)?o.get(HP_DECIMALS):0,o.on(HP_GOLDEN),o.on(HP_LABEL));
+            case REACH:
+                return Reach.text(now,o.get(RC_DECIMALS),o.on(RC_UNIT),o.get(RC_HIDE));
             case KEYSTROKES:
             case COMPASS:
             case MEDIA:

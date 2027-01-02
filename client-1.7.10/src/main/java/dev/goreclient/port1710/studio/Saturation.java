@@ -65,7 +65,7 @@ public final class Saturation {
     }
 
     /** A step has to reach the server and its answer has to come back. */
-    private static int delay(Minecraft game, PlayerEntity player) {
+    static int delay(Minecraft game, PlayerEntity player) {
         if (game.isIntegratedServerRunning() || game.getNetworkHandler() == null) return 0;
         String name = player.getGameProfile().getName();
         for (Object entry : game.getNetworkHandler().onlinePlayers)

@@ -24,7 +24,7 @@ abstract class StudioHudTransformMixin {
     @Redirect(method="render(F)V",at=@At(value="INVOKE",
         target="Lnet/minecraft/client/gui/GameGui;renderBossBars()V"))
     private void gore$placeBoss(GameGui gui){
-        if(!Mod.VANILLA_HUD.enabled){gore$drawBoss();return;}
+        if(!Mod.VANILLA_HUD.enabled&&VanillaHudLayout.visible(VanillaHudLayout.BOSS)){gore$drawBoss();return;}
         // Keep the vanilla boss timeout ticking even while the bar is hidden.
         boolean hidden=!VanillaHudLayout.visible(VanillaHudLayout.BOSS);
         boolean pushed=hidden||VanillaHudLayout.begin(VanillaHudLayout.BOSS,
@@ -41,12 +41,13 @@ abstract class StudioHudTransformMixin {
     @Redirect(method="render(F)V",at=@At(value="INVOKE",
         target="Lnet/minecraft/client/render/platform/GlStateManager;translatef(FFF)V"),require=0)
     private void gore$placeText(float x,float y,float z){
-        if(Mod.VANILLA_HUD.enabled&&z==0&&x>0){
+        if((Mod.VANILLA_HUD.enabled||gg.gore.client.clips.Replay.active())&&z==0&&x>0){
             Window window=new Window(net.minecraft.client.Minecraft.getInstance());
             if(x==window.getWidth()/2){
                 int group=y==window.getHeight()-68?VanillaHudLayout.ACTION:
                     y==window.getHeight()/2?VanillaHudLayout.TITLE:-1;
                 if(group>=0){
+                    if(!Mod.VANILLA_HUD.enabled){GlStateManager.translatef(x,VanillaHudLayout.visible(group)?y:-8192,z);return;}
                     int i=group*VanillaHudLayout.STRIDE;
                     float scale=Mod.VANILLA_HUD.get(i+3)/100f;
                     GlStateManager.translatef(x+Mod.VANILLA_HUD.get(i+1),

@@ -29,7 +29,8 @@ enum GoreBundledTexture {
     EMBER("capes/ember.png", "gore_cape_ember", 64, 32),
     ASH("capes/ash.png", "gore_cape_ash", 64, 32),
     CLASSIC("capes/classic.png", "gore_cape_classic", 64, 32),
-    COACH("capes/coach.png", "gore_cape_coach", 2048, 1024);
+    COACH("capes/coach.png", "gore_cape_coach", 2048, 1024),
+    GORE("capes/gore.png", "gore_cape_gore", 2048, 1024);
 
     private static final Logger LOG=LogManager.getLogger("GoreCosmetics");
     private static final String MOD_ID="gore_client";

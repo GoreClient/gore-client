@@ -8,12 +8,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Keeps "/gp" on this side. Every other line goes to the server untouched. */
+/** Keeps "/gp" and "/gorenick" on this side. Every other line goes to the server untouched. */
 @Mixin(ChatScreen.class)
 abstract class PartyCommandMixin extends Screen {
     @Inject(method = "sendMessage(Ljava/lang/String;)V", at = @At("HEAD"), cancellable = true, require = 1, allow = 1)
     private void gore$party(String text, CallbackInfo ci) {
-        if (!Party.command(minecraft, text)) return;
+        if (!Party.command(minecraft, text) && !dev.goreclient.port1710.party.NickCheck.command(minecraft, text)) return;
         minecraft.gui.getChat().addRecentMessage(text);
         ci.cancel();
     }

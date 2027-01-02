@@ -141,7 +141,7 @@ abstract class VanillaHudPosition {
         target="Lorg/lwjgl/opengl/GL11;glTranslatef(FFF)V",ordinal=0,remap=false), require=1,allow=1)
     private void gore1710$actionPosition(float x,float y,float z){
         Mod m=Mod.VANILLA_HUD;
-        if(!m.enabled){GL11.glTranslatef(x,y,z);return;}
+        if(!m.enabled){GL11.glTranslatef(x,VanillaHudLayout.visible(VanillaHudLayout.ACTION)?y:-8192,z);return;}
         int i=VanillaHudLayout.ACTION*VanillaHudLayout.STRIDE;
         GL11.glTranslatef(x+m.get(i+1),VanillaHudLayout.visible(VanillaHudLayout.ACTION)?y+m.get(i+2):-8192,z);
         float scale=m.get(i+3)/100f;

@@ -20,7 +20,20 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
-abstract class MinecraftMixin {
+abstract class MinecraftMixin implements gg.gore.client.clips.Export.Target {
+    @org.spongepowered.asm.mixin.Shadow private net.minecraft.client.render.pipeline.RenderTarget renderTarget;
+    @Override public void gore$target(net.minecraft.client.render.pipeline.RenderTarget target) { renderTarget = target; }
+
+    @Inject(method = "openScreen", at = @At("HEAD"), cancellable = true, require = 1)
+    private void gore$clipKeepsScreen(net.minecraft.client.gui.screen.Screen next, CallbackInfo ci) {
+        if (gg.gore.client.clips.Replay.keepsScreen(next)) ci.cancel();
+    }
+    @Inject(method = "getTime", at = @At("HEAD"), cancellable = true, require = 1)
+    private static void gore$clipTime(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Long> ci) {
+        long then = gg.gore.client.clips.Replay.millis();
+        if (then >= 0) ci.setReturnValue(then);
+    }
+
     @org.spongepowered.asm.mixin.Mutable @org.spongepowered.asm.mixin.Final @org.spongepowered.asm.mixin.Shadow
     private net.minecraft.client.Session session;
     @org.spongepowered.asm.mixin.Final @org.spongepowered.asm.mixin.Shadow
@@ -53,7 +66,9 @@ abstract class MinecraftMixin {
     @org.spongepowered.asm.mixin.injection.Redirect(method = "runGame", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/render/GameRenderer;render(FJ)V"))
     private void gore$timedView(net.minecraft.client.render.GameRenderer renderer, float delta, long time) {
+        if (gg.gore.client.clips.Replay.active()) { gg.gore.client.clips.Replay.frame(renderer); return; }
         gg.gore.client.performance.TrialFrames.render((Minecraft) (Object) this, renderer, delta, time);
+        gg.gore.client.clips.Moment.drawn((Minecraft) (Object) this, delta);
     }
     @org.spongepowered.asm.mixin.injection.Redirect(method = "updateDisplay()V", at = @At(value="INVOKE", target="Lorg/lwjgl/opengl/Display;update()V", remap=false))
     private void gore$trialUpdate() {
@@ -100,6 +115,7 @@ abstract class MinecraftMixin {
     @Inject(method = "runGame", at = @At("HEAD"))
     private void gore$beginFrame(CallbackInfo callback) {
         gg.gore.client.studio.StudioInput.tick((Minecraft) (Object) this);
+        gg.gore.client.clips.Replay.input();
         FramePhaseDiagnostics.beginFrame();
     }
 
@@ -217,6 +233,7 @@ abstract class MinecraftMixin {
     @Inject(method = "tick()V", at = @At("RETURN"))
     private void gore$endClientTick(CallbackInfo callback) {
         FramePhaseDiagnostics.end(Phase.TICK);
+        gg.gore.client.clips.Moment.tick((Minecraft) (Object) this);
         gg.gore.client.studio.StudioInput.tickHudVisibility((Minecraft)(Object)this);
         gg.gore.client.studio.GoreCloudCosmetics.tick((Minecraft)(Object)this);
         gg.gore.client.party.Party.tick((Minecraft)(Object)this);
@@ -227,6 +244,8 @@ abstract class MinecraftMixin {
         }
         gg.gore.client.studio.BarrierOutlines.tick((Minecraft)(Object)this);
         gg.gore.client.studio.Saturation.tick((Minecraft)(Object)this);
+        gg.gore.client.studio.BlockhitSound.tick((Minecraft)(Object)this);
+        gg.gore.client.party.NickCheck.tick((Minecraft)(Object)this);
         gg.gore.client.studio.OptifineCapes.tick((Minecraft)(Object)this);
         gg.gore.client.performance.ClearGlass.tick((Minecraft)(Object)this);
     }

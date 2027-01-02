@@ -19,6 +19,10 @@ abstract class SaturationSpentMixin {
 
     @Inject(method = "attack(Lnet/minecraft/entity/Entity;)V", at = @At("HEAD"), require = 1)
     private void gore$attacked(Entity entity, CallbackInfo callback) {
-        if ((Object) this == Minecraft.getInstance().player) Saturation.attacked((PlayerEntity) (Object) this, entity);
+        if ((Object) this == Minecraft.getInstance().player) {
+            Saturation.attacked((PlayerEntity) (Object) this, entity);
+            gg.gore.client.hud.Reach.attacked(entity);
+            gg.gore.client.clips.Moment.attacked(entity);
+        }
     }
 }

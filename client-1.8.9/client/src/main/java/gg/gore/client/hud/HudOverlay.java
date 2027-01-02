@@ -63,22 +63,22 @@ public final class HudOverlay {
 
     public void render(Minecraft game, TextRenderer text) {
         Widget[] active = HudProfiles.get().text();
-        if (active.length == 0 || game.options.hideGui || game.options.debugEnabled || game.screen != null) return;
+        if (active.length == 0 || game.options.hideGui || game.options.debugEnabled || game.screen != null || gg.gore.client.clips.Replay.hides(gg.gore.client.clips.Project.MODS)) return;
         Entity camera = game.getCamera();
         if (camera == null || game.world == null) return;
-        long now = System.nanoTime();
+        long now = gg.gore.client.clips.Replay.nanos();
         int revision=0;
         boolean graphicalArmor=false,graphs=false;
         for(Widget widget:active)revision=revision*31+StudioConfig.layout(widget).revision;
         boolean reset=active!=current||layoutRevision!=revision;
         current=active;
-        if(reset)valid=false;
+        if(reset||gg.gore.client.clips.Replay.active())valid=false;
         for(Widget widget:active){
             int index=widget.ordinal();
             if(widget==Widget.ARMOR)graphicalArmor=armorGraphics(StudioConfig.layout(widget).options);
             HudOptions options=StudioConfig.layout(widget).options;
             graphs|=options.on(GRAPH);
-            if(!reset&&widget!=Widget.CPS&&now-nextSample[index]<0)continue;
+            if(!reset&&widget!=Widget.CPS&&widget!=Widget.HEALTH&&widget!=Widget.REACH&&now-nextSample[index]<0)continue;
             nextSample[index]=now+StudioConfig.layout(widget).options.get(RATE)*1000000L;
             if(options.on(GRAPH))MetricGraph.sample(widget,options,game,now);
             String value=label(widget,game,camera,now);
@@ -126,7 +126,7 @@ public final class HudOverlay {
         try {
             for (Widget widget : active) {
                 String label = labels[widget.ordinal()];
-                if(label.isEmpty()) continue;
+                if(label.isEmpty()||gg.gore.client.clips.Replay.hides(widget.name())) continue;
                 Layout style=StudioConfig.layout(widget);
                 if (compactText(widget, style, label)) {
                     int slot = widget.ordinal();
@@ -150,9 +150,10 @@ public final class HudOverlay {
         // The media card stays while the chat is open, so its buttons can be clicked.
         boolean chat = game.screen instanceof net.minecraft.client.gui.screen.ChatScreen;
         if (active.length == 0 || game.options.hideGui || game.options.debugEnabled || game.screen != null && !chat
-            || game.getCamera() == null || game.world == null) return;
+            || game.getCamera() == null || game.world == null || gg.gore.client.clips.Replay.hides(gg.gore.client.clips.Project.MODS)) return;
         Window window = new Window(game);
         for (Widget widget : active) {
+            if (gg.gore.client.clips.Replay.hides(widget.name())) continue;
             if (widget == Widget.MEDIA ? !MediaCard.visible(game) : chat) continue;
             drawWidget(game, text, widget, widget.label, window, delta, null);
         }
@@ -349,7 +350,11 @@ public final class HudOverlay {
         if(o.on(AXIS_COLORS)||o.on(DURABILITY)||widget==Widget.ARMOR&&armorGraphics(o))value=value.replace("   ","   "+prefix);
         return prefix+value.replace("\n","\n"+prefix);
     }
+    /** The words alone, without the style, for a clip. */
+    public static String said(Widget widget,Minecraft game,Entity camera,long now){return rawLabel(widget,game,camera,now,StudioConfig.layout(widget).options);}
     private static String rawLabel(Widget widget,Minecraft game,Entity camera,long now,HudOptions o){
+        String then=gg.gore.client.clips.Replay.hud(widget.name());
+        if(then!=null)return then;
         int slots=o.on(ONLY_HOTBAR)?9:36;
         switch (widget) {
             case FPS:
@@ -430,7 +435,8 @@ public final class HudOverlay {
             case CLOCK:
                 java.time.LocalTime local = java.time.LocalTime.now();
                 return HudWidgetMath.clock(local.getHour(),local.getMinute(),local.getSecond(),StudioConfig.layout(widget).format);
-            case CUSTOM_TEXT:
+            case CUSTOM_TEXT: case CUSTOM_TEXT_2: case CUSTOM_TEXT_3: case CUSTOM_TEXT_4:
+            case CUSTOM_TEXT_5: case CUSTOM_TEXT_6: case CUSTOM_TEXT_7: case CUSTOM_TEXT_8:
                 return StudioConfig.layout(widget).caption;
             case PARTY:
                 return gg.gore.client.party.Party.hudText();
@@ -466,6 +472,11 @@ public final class HudOverlay {
                 int empty = 0;
                 if(game.player != null) for(int slot=0;slot<slots;slot++) if(game.player.inventory.getItem(slot)==null) empty++;
                 return o.on(HIDE_EMPTY)&&empty==0?"":(o.on(PREFIX)?"Free slots  ":"")+empty+"/"+slots;
+            case HEALTH:
+                return game.player==null?"":HealthNumber.text(game.player.getHealth(),game.player.getAbsorption(),
+                    o.on(HP_SHOW_DECIMALS)?o.get(HP_DECIMALS):0,o.on(HP_GOLDEN),o.on(HP_LABEL));
+            case REACH:
+                return Reach.text(now,o.get(RC_DECIMALS),o.on(RC_UNIT),o.get(RC_HIDE));
             case KEYSTROKES:
             case COMPASS:
             case MEDIA:

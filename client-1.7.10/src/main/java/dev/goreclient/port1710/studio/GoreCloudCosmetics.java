@@ -626,6 +626,16 @@ public final class GoreCloudCosmetics {
         return look(id(actor));
     }
     public static boolean badge(Minecraft game,PlayerEntity actor){return find(game,actor)!=null;}
+    /** Servers put colours, ranks or a made-up name in the row. Then the player is looked for in what the row shows. */
+    public static boolean tabBadge(Minecraft game,String name,String shown){
+        if(!viewing()||game==null||game.player==null)return false;
+        if(tabBadge(game,name))return true;
+        for(String word:tabWords(shown))if(!word.equals(name)&&(word.equals(game.player.getGameProfile().getName())||met.containsKey(word))&&tabBadge(game,word))return true;
+        return false;
+    }
+    static String[] tabWords(String shown){
+        return shown==null?new String[0]:shown.replaceAll("(?i)\u00a7[0-9a-fk-or]","").replaceAll("^[^A-Za-z0-9_]+","").split("[^A-Za-z0-9_]+");
+    }
     // Only called from the pinned vanilla Tab name draw, with its exact row name.
     public static boolean tabBadge(Minecraft game,String name){
         if(!viewing()||game==null||game.player==null||game.world==null||name==null||name.isEmpty()||name.length()>16)return false;

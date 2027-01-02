@@ -17,6 +17,8 @@ mod account_return;
 mod catalog;
 #[path = "native_console.rs"]
 mod native_console;
+#[path = "shots.rs"]
+mod shots;
 #[path = "skin_face.rs"]
 mod skin_face;
 #[path = "slide/mod.rs"]
@@ -65,6 +67,7 @@ fn label(ui: &Ui, pt: Pos2, text: &str, size: f32, color: Color32) {
 enum Page {
     Home,
     Mods,
+    Shots,
     Settings,
     Accounts,
 }
@@ -122,6 +125,7 @@ struct Launcher {
     #[cfg(feature = "gore-ui-demo")]
     script: native_demo::Script,
     face: skin_face::Slot,
+    shots: shots::Shots,
     page: Page,
     status: String,
     job: Option<mpsc::Receiver<Result<Done>>>,
@@ -265,6 +269,7 @@ impl Launcher {
             ask: !crate::privacy::asked(&data),
             prefs: Selection::load(&data).checked(),
             face: skin_face::Slot::initial(&data),
+            shots: shots::Shots::new(ctx),
             console: ConsoleWindow::new(&data),
             exe,
             data,
@@ -437,6 +442,9 @@ impl Launcher {
     }
     fn tick(&mut self, ctx: &Context) {
         self.face.tick(ctx);
+        if let Some(said) = self.shots.tick(ctx) {
+            self.status = said;
+        }
         if let Some(rx) = &self.names {
             match rx.try_recv() {
                 Ok(list) => {

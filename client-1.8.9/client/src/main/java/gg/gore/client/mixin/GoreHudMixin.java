@@ -39,7 +39,7 @@ abstract class GoreHudMixin extends GuiElement {
     @Redirect(method = "render(F)V", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/gui/GameGui;hasCrosshair()Z"))
     private boolean gore$crosshairOutsideCache(GameGui gui) {
-        return !HudCache.capturing() && !Mod.CROSSHAIR.enabled && hasCrosshair();
+        return !HudCache.capturing() && !Mod.CROSSHAIR.enabled && hasCrosshair() && !gg.gore.client.clips.Replay.hides(gg.gore.client.clips.Project.CROSSHAIR);
     }
 
     @Inject(method = "render(F)V", at = @At("RETURN"))
@@ -54,7 +54,7 @@ abstract class GoreHudMixin extends GuiElement {
 
     @Unique
     private void gore$crosshair() {
-        if (!hasCrosshair()) return;
+        if (!hasCrosshair() || gg.gore.client.clips.Replay.hides(gg.gore.client.clips.Project.CROSSHAIR)) return;
         Window window = new Window(minecraft);
         if(Mod.CROSSHAIR.enabled) {
             Crosshairs.gameplay(minecraft,window.getWidth()/2,window.getHeight()/2);

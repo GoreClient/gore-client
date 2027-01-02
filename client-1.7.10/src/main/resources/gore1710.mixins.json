@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_8",
   "client": [
     "ClientNameMixin",
+    "BlockhitSoundMixin",
     "ScreenshotLocalKeyMixin",
     "ScreenshotWriteMixin",
     "ScreenshotChatClickMixin",
@@ -37,6 +38,8 @@
     "NumericEnchantments",
     "SaturationPacketMixin",
     "SaturationSpentMixin",
+    "ReachMixin",
+    "LoginIdMixin",
     "PackScreenMixin",
     "SecondKeyMixin",
     "SecondKeyScreenMixin",
@@ -79,6 +82,8 @@
     "TesselatorAccess",
     "TesselatorPieceMixin",
     "ParticleQuadMixin",
+    "NoFogMixin",
+    "NoParticlesMixin",
     "ParticleCrowdMixin",
     "EntityLightTickMixin", "PlayerCrowdJobMixin", "PlayerCrowdStartMixin", "PlayerCrowdItemMixin", "PlayerCrowdCheckMixin", "PlayerRendererAccess", "EntityRendererAccess", "EntityDispatcherAccess", "ArrowLightMixin",
     "WorldChangePauseMixin",
@@ -108,7 +113,13 @@
     "PartyCommandMixin",
     "ServerTeamMixin",
     "TntTimerMixin",
-    "TntFuseMixin"
+    "TntFuseMixin",
+    "ClipGameMixin",
+    "ClipPacketMixin",
+    "ClipLocalMixin",
+    "ClipSoundMixin", "ClipViewMixin", "ClipNamesMixin", "ClipPlayerMixin", "ClipParticlesMixin",
+    "ClipTimerMixin",
+    "ClipCritMixin"
   ],
   "injectors": {
     "defaultRequire": 1

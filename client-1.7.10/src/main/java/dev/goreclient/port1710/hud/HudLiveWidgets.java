@@ -73,7 +73,7 @@ final class HudLiveWidgets {
     private static void key(HudOptions o,int index,TextRenderer font,KeyBinding binding,String label,
                             int x,int y,int w,int h,boolean input,int ink,boolean shadow,long now){
         int code=binding==null?0:binding.getKeyCode();
-        boolean down=input&&code!=0&&binding.isPressed();
+        boolean down=input&&code!=0&&dev.goreclient.port1710.clips.Replay.pressed(binding);
         if(down)lastDown[index]=now;
         int fade=o.get(FADE);
         float t=down?1:fade==0||!input||lastDown[index]==0?0:Math.max(0,1-(now-lastDown[index])/(fade*1000000f));

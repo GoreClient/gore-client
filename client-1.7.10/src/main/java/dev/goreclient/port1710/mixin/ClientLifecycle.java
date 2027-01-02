@@ -60,7 +60,7 @@ abstract class ClientLifecycle {
     /** Every frame, as on 1.8.9: 20 checks a second miss a quick tap. */
     @Inject(method="runGame()V",at=@At("HEAD"))
     private void gore1710$keys(CallbackInfo ci) {
-        if (gore1710$ready) StudioInput.tick((Minecraft)(Object)this);
+        if (gore1710$ready) { StudioInput.tick((Minecraft)(Object)this); dev.goreclient.port1710.clips.Replay.input(); }
     }
     @Inject(method="tick()V",at=@At("RETURN"))
     private void gore1710$tick(CallbackInfo ci) {
@@ -79,8 +79,11 @@ abstract class ClientLifecycle {
             if (notice != null) game.openScreen(notice);
         }
         dev.goreclient.port1710.studio.Saturation.tick(game);
+        dev.goreclient.port1710.studio.BlockhitSound.tick(game);
+        dev.goreclient.port1710.party.NickCheck.tick(game);
         dev.goreclient.port1710.studio.OptifineCapes.tick(game);
         dev.goreclient.port1710.performance.ClearGlass.tick(game);
+        dev.goreclient.port1710.clips.Moment.tick(game);
     }
     @Inject(method="doPick()V",at=@At("HEAD"),cancellable=true,require=1,allow=1)
     private void gore1710$pingNotPick(CallbackInfo ci) {

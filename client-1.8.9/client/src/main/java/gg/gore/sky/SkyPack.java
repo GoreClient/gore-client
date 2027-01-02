@@ -14,7 +14,9 @@ final class SkyPack {
     static final class Entry {
         final SkyLayer layer;
         final int id,width,height;
-        Entry(SkyLayer layer,int id,int w,int h) {this.layer=layer;this.id=id;width=w;height=h;}
+        /** Something is drawn below the horizon, so the game's own floor stays away. */
+        final boolean floor;
+        Entry(SkyLayer layer,int id,int w,int h,boolean floor) {this.layer=layer;this.id=id;width=w;height=h;this.floor=floor;}
     }
     private static final String[] ROOTS={"optifine","mcpatcher"};
     private static final int MAX_PIXELS = 32 * 1024 * 1024;
@@ -48,15 +50,16 @@ final class SkyPack {
                     SkyLayer layer=new SkyLayer(root,i,p);
                     Entry shared=loaded.get(layer.source);
                     if(shared!=null) {
-                        layers[count++]=new Entry(layer,shared.id,shared.width,shared.height);
+                        layers[count++]=new Entry(layer,shared.id,shared.width,shared.height,shared.floor);
                     } else if(!loaded.containsKey(layer.source)) {
                         loaded.put(layer.source,null);
                         BufferedImage image;
                         try(InputStream png=resources.open(layer.source)) { image=decode(read(png,MAX_BYTES)); }
                         try {
+                            boolean floor=SkyFloor.ready(image);
                             int id=gpu.put(image);
                             if(id>0) {
-                                Entry e=new Entry(layer,id,image.getWidth(),image.getHeight());
+                                Entry e=new Entry(layer,id,image.getWidth(),image.getHeight(),floor);
                                 loaded.put(layer.source,e);
                                 layers[count++]=e;
                             }
@@ -89,8 +92,10 @@ final class SkyPack {
         if(b.length<45 || number(b,0)!=0x89504e47 || number(b,4)!=0x0d0a1a0a ||
                 number(b,8)!=13 || number(b,12)!=0x49484452) throw new IOException();
         int w=number(b,16), h=number(b,20);
-        if(w<3 || h<2 || w>8192 || h>8192 || w*2!=h*3 || w*h>left || (b[24]&255)>8) throw new IOException();
-        left-=w*h;
+        if(w<3 || h<2 || w>8192 || h>8192 || w*2!=h*3 || (w/2)*(h/2)>left || (b[24]&255)>8) throw new IOException();
+        // A pack with several huge skies gets the last ones at half size instead of not at all.
+        boolean half=w*h>left;
+        left-=half ? (w/2)*(h/2) : w*h;
         // Verify chunk sizes/CRC, then retain only pixel data and palette/transparency.
         // Compressed metadata is not needed and must not be inflated.
         int pos=8,dest=8;
@@ -115,6 +120,11 @@ final class SkyPack {
         try {
             BufferedImage image=ImageIO.read(stream);
             if(image==null || image.getWidth()!=w || image.getHeight()!=h) throw new IOException();
+            if(half || image.getColorModel() instanceof java.awt.image.IndexColorModel) {
+                BufferedImage plain=SkyFloor.scaled(image,half ? w/2 : w,half ? h/2 : h);
+                image.flush();
+                return plain;
+            }
             return image;
         } finally { try {stream.close();} catch(IOException alreadyClosed) { /* ImageIO closes on success */ } }
     }
