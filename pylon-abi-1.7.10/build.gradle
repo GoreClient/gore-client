@@ -1,0 +1,37 @@
+// A small mod for 1.7.10: the shader calls of LWJGL 2 that Pylon (LWJGL 3) does not have.
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.17.19'
+    id 'ploceus' version '1.17.6'
+}
+
+group = 'dev.goreclient'
+version = '2.6.0-dev.2+gore.1710.gen2.qa'
+base.archivesName = 'gore-pylon-abi-1710'
+
+ploceus { setIntermediaryGeneration(2) }
+loom { mixin { useLegacyMixinAp = false } }
+
+// Minecraft brings LWJGL 2. This mod is compiled against LWJGL 3, the version inside Pylon 0.2.8.
+configurations.configureEach { exclude group: 'org.lwjgl.lwjgl' }
+dependencies {
+    minecraft 'com.mojang:minecraft:1.7.10'
+    mappings ploceus.featherMappings('2')
+    modImplementation 'net.fabricmc:fabric-loader:0.19.5'
+    compileOnly 'org.lwjgl:lwjgl:3.4.3'
+    compileOnly 'org.lwjgl:lwjgl-opengl:3.4.3'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+jar {
+    manifest.attributes('Calamus-Generation': '2', 'Gore-QA-Only': 'true',
+        'Implementation-Version': project.version, 'Lwjgl3ify-Aware': 'true')
+}

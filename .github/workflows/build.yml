@@ -31,6 +31,10 @@ jobs:
             folder: client-1.7.10
             task: remapJar
             jar: client-1.7.10/build/libs/*.jar
+          - game: 1.7.10-pylon-abi
+            folder: pylon-abi-1.7.10
+            task: remapJar
+            jar: pylon-abi-1.7.10/build/libs/*.jar
     steps:
       - name: Keep line endings as they are
         run: git config --global core.autocrlf false

@@ -1,0 +1,16 @@
+{
+  "depends": {
+    "fabricloader": "=0.19.5",
+    "java": ">=17",
+    "minecraft": "=1.7.10",
+    "pylon": "=0.2.8"
+  },
+  "environment": "client",
+  "id": "gore_pylon_abi",
+  "mixins": [
+    "gore1710.pylon-abi.mixins.json"
+  ],
+  "name": "Gore 1.7.10 Pylon compatibility QA",
+  "schemaVersion": 1,
+  "version": "2.6.0-dev.2+gore.1710.gen2.qa"
+}

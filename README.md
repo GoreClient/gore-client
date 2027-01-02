@@ -16,6 +16,7 @@ Gore Client isn't code-signed yet, so Windows may show a blue "Windows protected
 | --- | --- |
 | `client-1.8.9` | The 1.8.9 client (Java) |
 | `client-1.7.10` | The 1.7.10 client (Java) |
+| `pylon-abi-1.7.10` | A small mod the launcher adds to 1.7.10: shader calls that Pylon does not have (Java) |
 | `launcher-workspace` | The launcher and its updater (Rust) |
 | `velox` | The renderer, a link to its own repository |
 
@@ -34,6 +35,9 @@ cd client-1.8.9
 ./gradlew :client:remapJar
 
 cd ../client-1.7.10
+./gradlew remapJar
+
+cd ../pylon-abi-1.7.10
 ./gradlew remapJar
 ```
 
