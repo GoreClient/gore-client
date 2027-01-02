@@ -1,10 +1,6 @@
 # Code signing policy
 
-Gore Client does not have a Windows code signing certificate yet. We are applying to [SignPath Foundation](https://signpath.org), which signs open source projects for free. If they accept us, releases will be signed like this:
-
-> Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
-
-Until this page says otherwise, the downloads are not signed and Windows may show an unknown publisher.
+Gore Client does not have a Windows code signing certificate yet. This page says how releases are made and checked today. When there is a certificate, it will be named here.
 
 ## Releases
 
